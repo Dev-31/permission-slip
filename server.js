@@ -50,6 +50,8 @@ function loadGuides() {
       try {
         const g = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
         if (!g.slug) continue;
+        // A generated file can never replace a hand-checked library guide.
+        if (dir === GEN_DIR && (g.kind === 'curated' || out.get(g.slug)?.kind === 'curated')) continue;
         out.set(g.slug, g.kind === 'curated' ? verifyGuide(g) : g);
       } catch (e) {
         console.warn(`Skipping ${f}: ${e.message}`);
@@ -59,6 +61,13 @@ function loadGuides() {
   return out;
 }
 let guides = loadGuides();
+
+// A live run for an app that has a hand-checked library guide (a fresh research of "GitHub", or a
+// name that slugs to the same thing) is kept beside it under its own slug, never over it.
+export function keepOffCurated(guide, held = guides) {
+  if (held.get(guide.slug)?.kind !== 'curated') return { ...guide, kind: 'live' };
+  return { ...guide, kind: 'live', slug: `${guide.slug}-live`.slice(0, 60) };
+}
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 const STATIC = {
@@ -130,7 +139,7 @@ async function generate(url, req, res) {
   req.on('close', () => { closed = true; });
   const ping = setInterval(() => !closed && res.write(': ping\n\n'), 15_000);
   try {
-    const guide = await generateGuide(app, emit);
+    const guide = keepOffCurated(await generateGuide(app, emit));
     fs.writeFileSync(path.join(GEN_DIR, `${guide.slug}.json`), JSON.stringify(guide, null, 2));
     guides.set(guide.slug, guide);
     // The guide rides along with "done" so the page can show it even if the next request lands on

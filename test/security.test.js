@@ -112,3 +112,18 @@ test('a shared link carries the guide, and a forged or oversized one is refused'
   const zeros = Buffer.from(await new Response(new Blob([new Uint8Array(3_000_000)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()).toString('base64url');
   assert.equal(await unpackGuide(zeros, 'notion'), null, 'a zip bomb is cut off');
 });
+
+test('page-to-text stays fast on hostile HTML and keeps the readable text', async () => {
+  const { htmlToText } = await import('../lib/search.js');
+  // Each of these took seconds to minutes with the old regex chain; 2 MB is the largest page we read.
+  for (const piece of ['<', '<a', '<a ', '<script', '<nav', '<!--', '</', '<p>']) {
+    const html = piece.repeat(Math.ceil(2_000_000 / piece.length));
+    const t0 = performance.now();
+    htmlToText(html);
+    assert.ok(performance.now() - t0 < 1000, `${JSON.stringify(piece)} took too long`);
+  }
+  assert.equal(
+    htmlToText('<nav>menu</nav><h1>Scopes</h1><p>Use &amp; keep</p><script>x()</script>tail < 5 and 6 > 2'),
+    'Scopes\nUse & keep\ntail < 5 and 6 > 2',
+  );
+});
