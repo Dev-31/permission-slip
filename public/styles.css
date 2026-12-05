@@ -145,6 +145,7 @@ ol.steps > li::before { content: counter(s); font-family: var(--title); font-siz
 .ev { font-size: 14px; padding: 0 8px; border-radius: 10px; border: 1.5px dashed var(--ink); }
 .ev.tested { background: var(--green); border-style: solid; }
 .ev.sourced { background: #fff; }
+.ev.reported { background: #e8f1ff; }
 .ev.check { background: var(--orange); }
 .ev.unverified { background: var(--pink); }
 

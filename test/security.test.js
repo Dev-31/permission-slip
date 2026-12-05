@@ -77,3 +77,11 @@ test('plans and guides are shape-checked; plans keep only safe fields', () => {
   assert.ok(validateGuide({ summary: { one_liner: 'x' }, steps: [] }).length >= 3);
   assert.deepEqual(validateGuide({ summary: { one_liner: 'x', difficulty: 2, start_here: 'y', approval: { needed: 'no' } }, steps: [{ title: 't', who: 'you' }] }), []);
 });
+
+test('planner may not widen a product to its parent company', async () => {
+  const { planNameErrors } = await import('../lib/validate.js');
+  assert.equal(planNameErrors({ app_name: 'Meta' }, 'Meta Muse').length, 1);
+  assert.deepEqual(planNameErrors({ app_name: 'Meta Muse (Meta Model API)' }, 'Meta Muse'), []);
+  assert.deepEqual(planNameErrors({ app_name: 'Linear' }, 'linear app'), []);
+  assert.deepEqual(planNameErrors({ app_name: 'Xero' }, 'https://www.xero.com'), []);
+});

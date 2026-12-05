@@ -45,3 +45,29 @@ test('numbers must appear in the cited page', () => {
 test('numbersIn skips years and lone ones, keeps ranges', () => {
   assert.deepEqual(numbersIn('In 2026, 1 app waits 2-3 weeks for 100 users'), ['2', '3', '100']);
 });
+
+test('a claim backed only by a developer post is "reported", not unverified', async () => {
+  const g = verifyGuide({
+    sources: [{ id: 'S1', title: 'Docs', url: 'https://docs.example.com/oauth' }],
+    steps: [],
+    requirements: [{ text: 'Business verification when you go live with real clients', sources: ['C1'] }],
+    gotchas: [{ title: 'Mixed', detail: 'x', sources: ['S1', 'C1', 'C9'] }],
+    community: [{ id: 'C1', url: 'https://www.reddit.com/r/dev/comments/a/', title: 'a' }],
+    agent_vs_you: { agent: ['Build the authorize URL (C9, C10).', 'Draft the policy (S1, C9).'], you: [] },
+    blockers: [{ blocker: 'Rejected', what_to_do: 'Record a clearer video (S1, S6, C1).' }],
+  });
+  assert.equal(g.requirements[0].evidence, 'reported');
+  assert.equal(g.evidence.unverified.length, 0);
+  assert.deepEqual(g.gotchas[0].sources, ['S1', 'C1']);
+  assert.equal(g.gotchas[0].evidence, 'sourced');
+  assert.deepEqual(g.agent_vs_you.agent, ['Build the authorize URL.', 'Draft the policy (S1).']);
+  assert.equal(g.blockers[0].what_to_do, 'Record a clearer video (S1, C1).');
+});
+
+test('long unverified labels are cut at a word, not mid-word', async () => {
+  const { label } = await import('../lib/verify.js');
+  const l = label({ text: 'Business verification with legal documentation when operating with real clients in production and more words here' });
+  assert.ok(l.endsWith('…'));
+  assert.ok(!/\s…$/.test(l));
+  assert.ok(l.length <= 91);
+});

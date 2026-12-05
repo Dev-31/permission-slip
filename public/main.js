@@ -275,8 +275,9 @@ function guideHtml(g) {
   const s = g.summary || {};
   const a = s.approval || {};
   const src = Object.fromEntries((g.sources || []).map((x) => [x.id, x]));
+  for (const c of g.community || []) if (c.id && !src[c.id]) src[c.id] = { url: c.url, title: c.title };
   const chips = (ids = []) => ids.filter((id) => src[id]).map((id) => `<a class="chip" href="${safeUrl(src[id].url)}" target="_blank" rel="noopener" title="${esc(src[id].title)}">${esc(id)}</a>`).join(' ');
-  const ev = (c) => (c.evidence ? `<span class="ev ${esc(c.evidence)}">${{ tested: 'tested', sourced: 'sourced', check: 'check this', unverified: 'unverified' }[c.evidence] || esc(c.evidence)}</span>` : '');
+  const ev = (c) => (c.evidence ? `<span class="ev ${esc(c.evidence)}">${{ tested: 'tested', sourced: 'sourced', reported: 'developer reports', check: 'check this', unverified: 'unverified' }[c.evidence] || esc(c.evidence)}</span>` : '');
   const kind = g.meta?.demo ? '<span class="pill demo">demo data</span>' : g.kind === 'curated' ? '<span class="pill curated">checked by hand</span>' : '<span class="pill live">agent researched</span>';
   const approvalWord = { yes: 'Yes', no: 'No', depends: 'Depends' }[a.needed] || '?';
   const who = (w) => `<span class="who ${esc(w)}">${{ agent: 'agent can do', you: 'you', both: 'agent + you' }[w] || esc(w)}</span>`;
