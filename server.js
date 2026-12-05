@@ -20,7 +20,9 @@ import { toMarkdown } from './lib/markdown.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 loadDotEnv(path.join(ROOT, '.env'));
-const GEN_DIR = process.env.DATA_DIR || path.join(ROOT, 'data', 'generated');
+// On Vercel only /tmp is writable, and it's per instance: live guides there are short-lived.
+const GEN_DIR = process.env.DATA_DIR || (process.env.VERCEL ? '/tmp/permission-slip/generated' : path.join(ROOT, 'data', 'generated'));
+if (process.env.VERCEL && !process.env.DATA_DIR) process.env.DATA_DIR = GEN_DIR;
 const MAX_LIVE_RUNS = Number(process.env.MAX_LIVE_RUNS || 2);
 // Live runs cost model tokens, so each client gets RUNS_PER_HOUR of them (default 5).
 const RUNS_PER_HOUR = Number(process.env.RUNS_PER_HOUR || 5);
@@ -62,7 +64,7 @@ const STATIC = {
 
 let liveRuns = 0;
 
-export const server = http.createServer(async (req, res) => {
+export async function handle(req, res) {
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
@@ -97,7 +99,9 @@ export const server = http.createServer(async (req, res) => {
     console.error(e);
     if (!res.headersSent) send(res, 500, 'Something went wrong.');
   }
-});
+}
+
+export const server = http.createServer(handle);
 
 async function generate(url, req, res) {
   // An app name or a website: printable characters only, no control characters, short.
@@ -136,7 +140,9 @@ async function generate(url, req, res) {
     const guide = await generateGuide(app, emit);
     fs.writeFileSync(path.join(GEN_DIR, `${guide.slug}.json`), JSON.stringify(guide, null, 2));
     guides.set(guide.slug, guide);
-    emit({ type: 'done', slug: guide.slug });
+    // The guide rides along with "done" so the page can show it even if the next request lands on
+    // another server instance (serverless hosts don't share /tmp).
+    emit({ type: 'done', slug: guide.slug, guide });
   } catch (e) {
     // Full detail (including any provider error body) stays in the server log.
     console.error(e, e.detail || '');
@@ -150,6 +156,10 @@ async function generate(url, req, res) {
 
 // Who is asking, for the per-client run limit. Behind a proxy, set TRUST_PROXY=1 to use X-Forwarded-For.
 function clientId(req) {
+  if (process.env.VERCEL) {
+    const ip = String(req.headers['x-real-ip'] || req.headers['x-vercel-forwarded-for'] || '').split(',')[0].trim();
+    if (ip) return ip;
+  }
   if (process.env.TRUST_PROXY === '1') {
     const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
     if (fwd) return fwd;

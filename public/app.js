@@ -238,6 +238,7 @@ function runAgent(app, fresh = false) {
       render();
     } else if (e.type === 'done') {
       es.close();
+      if (e.guide) { try { sessionStorage.setItem(`guide:${e.slug}`, JSON.stringify(e.guide)); } catch { /* storage full or off */ } }
       go(`/g/${enc(e.slug)}`);
     } else if (e.type === 'error') {
       es.close();
@@ -255,11 +256,13 @@ function runAgent(app, fresh = false) {
 async function showGuide(slug) {
   $app.innerHTML = '<div class="loading">Opening the guide…</div>';
   const res = await fetch(`/api/guides/${enc(slug)}`);
-  if (!res.ok) {
+  // A guide made moments ago may live on another server instance; fall back to the copy the run sent.
+  const kept = !res.ok && sessionStorage.getItem(`guide:${slug}`);
+  if (!res.ok && !kept) {
     $app.innerHTML = `<a class="back" href="/" data-link>← Library</a><h1>No guide for “${esc(slug)}” yet</h1><p><a class="btn" data-rough data-link href="/research?app=${enc(slug)}">Research it now</a></p>`;
     return roughen();
   }
-  const g = await res.json();
+  const g = kept ? JSON.parse(kept) : await res.json();
   document.title = `${g.app} OAuth app guide · Permission Slip`;
   $app.innerHTML = guideHtml(g);
   roughen();
