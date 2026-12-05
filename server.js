@@ -169,6 +169,13 @@ function allowRun(req, emit) {
 // instances don't share storage). A guide this server holds is used as is. A guide from the browser
 // is only accepted in the guide shape, its result goes back to that browser alone, and it is never
 // saved here, so nobody can plant a guide for other visitors.
+// Use the server's copy unless the browser holds a newer one (an earlier recheck carries the page
+// fingerprints that let the next one skip unchanged pages).
+export function preferServerCopy(held, sent) {
+  const stamp = (g) => Date.parse(g?.rechecked_at || g?.generated_at || 0) || 0;
+  return Boolean(held) && (!sent || stamp(sent) <= stamp(held));
+}
+
 async function recheck(req, res) {
   let body;
   try {
@@ -179,7 +186,7 @@ async function recheck(req, res) {
   const slug = String(body?.slug || '').slice(0, 60);
   const held = guides.get(slug);
   const sent = body?.guide;
-  const fromServer = held && (!sent || sent.generated_at === held.generated_at || held.kind === 'curated');
+  const fromServer = preferServerCopy(held, sent);
   const prev = fromServer ? held : sent;
   if (!prev || validateGuide(prev).length || !Array.isArray(prev.sources)) return json(res, { error: 'Open the guide again, then recheck.' }, 400);
 

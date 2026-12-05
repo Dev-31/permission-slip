@@ -126,3 +126,12 @@ test('"When you\'re stuck" items with sources are graded; older free-text ones a
   assert.equal(g.blockers[1].evidence, 'sourced');
   assert.equal(g.blockers[2].evidence, undefined);
 });
+
+test('recheck starts from the browser copy when it is newer than the server copy', async () => {
+  const { preferServerCopy } = await import('../server.js');
+  const held = { generated_at: '2026-12-01T00:00:00Z' };
+  assert.equal(preferServerCopy(held, null), true);
+  assert.equal(preferServerCopy(held, { generated_at: '2026-11-01T00:00:00Z' }), true);
+  assert.equal(preferServerCopy(held, { generated_at: '2026-12-01T00:00:00Z', rechecked_at: '2026-12-05T10:00:00Z' }), false);
+  assert.equal(preferServerCopy(undefined, { generated_at: '2026-12-01T00:00:00Z' }), false);
+});
