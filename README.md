@@ -14,12 +14,16 @@ It ships with three curated guides I checked by hand against the official docs, 
 
 ```bash
 npm install
-cp .env.example .env   # add one LLM key and one search key, or leave empty for demo mode
+cp .env.example .env   # add GEMINI_API_KEY (or another model key), or leave empty for demo mode
 npm start              # http://localhost:3000
 npm test               # offline: mock LLM and mock search
 ```
 
-Node 20+. No build step. With no keys, the curated guides are real and new guides are clearly labelled demo placeholders, so the whole pipeline and UI can be tried offline.
+Node 20+. No build step. Search needs no key: it uses [Agent Reach](https://github.com/Panniantong/Agent-Reach) if installed, otherwise Exa's free hosted search that Agent Reach itself calls. Optional, for Reddit search through Agent Reach: install it with its own [install guide](https://github.com/Panniantong/Agent-Reach) (the PyPI package named `agent-reach` is a different project).
+
+Default model is Gemini `gemini-3.8-flash`, which works on Gemini's free tier. A guide takes about two model calls. Developers report a free-tier cap of about 20 requests a day on it, so on a 429 the app retries once on `gemini-3.5-flash-lite`, which has a larger free allowance. Free-tier prompts may be used by Google to improve its products.
+
+With no keys, the curated guides are real and new guides are clearly labelled demo placeholders, so the whole pipeline and UI can be tried offline.
 
 ## How it works
 
@@ -30,7 +34,7 @@ plan → read official docs → probe endpoints → what developers say → writ
 - **Plan** (LLM): resolve the app, its docs domains, search queries and public endpoints to probe.
 - **Docs**: web search, keep only hits on the provider's own domains, fetch up to 6 pages.
 - **Probe**: GET the authorize URL, OIDC discovery document and console without credentials. A redirect or a "missing parameter" error proves the endpoint is live. Nothing is created.
-- **What developers say**: `site:` searches across Reddit, Stack Overflow, GitHub, HN and forums. Each post becomes a card with its date, a one-line summary, what it informs (approval time, a gotcha, setup) and a link to open the thread. "Dig further" links run the same search on each site.
+- **What developers say**: `site:` searches across Reddit, Stack Overflow, GitHub, HN and forums, plus Agent Reach's Reddit search when it's installed (X too, if you've logged it in locally and set `AGENT_REACH_SOCIAL=reddit,x`). Each post becomes a card with its date, a one-line summary, what it informs (approval time, a gotcha, setup) and a link to open the thread. "Dig further" links run the same search on each site.
 - **Write** (LLM): a guide in a fixed schema (`lib/schema.js`), citing source ids on every step, requirement and gotcha.
 - **Verify** (code, not the model): drops sources and posts the agent never opened or found; removes unknown source ids; marks uncited claims unverified; and if a claim states a number, that number must appear in the cited page or the claim is flagged "check this".
 
@@ -45,7 +49,7 @@ Every guide answers the four questions in the brief: how hard, how long (includi
 - **Approval time is the headline.** It's what developers can't find in docs. Each estimate states its basis (official statement vs. developer reports) and a confidence level, and developer posts sit next to it as evidence.
 - **Composio-specific advice in every guide.** "Do I need my own app yet?" lists the signals from Composio's docs (consent-screen branding, shared rate limits, scopes outside the managed app, toolkits with no managed app) and "Switching from Composio's shared app" covers the redirect URI and the one-time reconnect. Composio's docs are source S0 in every guide.
 - **Reddit through search engines, not Reddit's API.** Reddit stopped taking new public API requests on Oct 31, 2026 and closes access for unregistered apps from Jan 12, 2027, so `site:reddit.com` search is the durable route.
-- **Pluggable providers, no SDKs.** Anthropic, OpenAI-compatible (OpenAI, OpenRouter, Groq, Ollama) or Gemini for the LLM; Tavily, Brave or Serper for search; plain `fetch` throughout.
+- **Pluggable providers, no SDKs.** Anthropic, OpenAI-compatible (OpenAI, OpenRouter, Groq, Ollama) or Gemini for the LLM; Agent Reach or Exa (keyless), or Tavily, Brave or Serper for search; plain `fetch` throughout. Docs pages that need JavaScript are re-read through Jina Reader (or Agent Reach's `web read`).
 - **Plain Node and vanilla JS.** One dependency (rough.js), so it runs anywhere and reads in one sitting.
 
 ## What I verified, corrected, or couldn't confirm
@@ -63,6 +67,8 @@ Every guide answers the four questions in the brief: how hard, how long (includi
 
 - Live guides are only as good as search results. Docs behind JavaScript or bot checks fall back to the search snippet, and the guide says so.
 - The number check catches invented figures, not wrong interpretations of real ones.
+- Keyless search is rate-limited by Exa; for heavy use set a Tavily, Brave or Serper key.
+- X search through Agent Reach reuses a browser login on the machine running it, so it's off by default and not for a hosted deploy.
 - Approval times for most providers are developer reports, not commitments; guides say which.
 - No accounts, no queue, no cache beyond 7 days per app; two live runs at a time.
 
@@ -75,5 +81,6 @@ Every guide answers the four questions in the brief: how hard, how long (includi
 ## Open-source used
 
 - [rough.js](https://github.com/rough-stuff/rough) (MIT) for the hand-drawn boxes, meters and underlines.
+- [Agent Reach](https://github.com/Panniantong/Agent-Reach) (MIT) for keyless web search, page reading and Reddit search, called as a CLI. Not bundled.
 - Looked at for ideas, not copied: [DoodleCSS](https://github.com/chr15m/DoodleCSS) (MIT), [wired-elements](https://github.com/rough-stuff/wired-elements) (MIT), [gpt-researcher](https://github.com/assafelovic/gpt-researcher) (Apache-2.0), [deep-research](https://github.com/dzhng/deep-research) (MIT), [grant](https://github.com/simov/grant) (MIT, OAuth config for 200+ providers).
 - Fonts: Caveat and Patrick Hand (SIL Open Font License) via Google Fonts.

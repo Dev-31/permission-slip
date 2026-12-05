@@ -181,7 +181,7 @@ ul.plain li { margin: 6px 0; }
 .voice { background: #fff; padding: 16px 18px 14px; display: flex; flex-direction: column; }
 .voice .src { display: flex; justify-content: space-between; align-items: center; font-size: 15px; margin-bottom: 6px; gap: 8px; }
 .voice .kind { padding: 0 9px; border: 2px solid var(--ink); border-radius: 12px; font-weight: bold; }
-.kind.reddit { background: #ffb59a; } .kind.stackoverflow { background: var(--orange); } .kind.github { background: #d9d9d9; } .kind.hackernews { background: #ffcf9f; } .kind.forum { background: var(--blue); }
+.kind.reddit { background: #ffb59a; } .kind.stackoverflow { background: var(--orange); } .kind.github { background: #d9d9d9; } .kind.hackernews { background: #ffcf9f; } .kind.x { background: #cfcfcf; } .kind.forum { background: var(--blue); }
 .voice .t { font-size: 19px; font-weight: bold; }
 .voice q { display: block; margin: 8px 0 12px; font-size: 17px; quotes: none; }
 .voice .foot2 { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }

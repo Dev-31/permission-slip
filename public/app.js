@@ -11,7 +11,7 @@ const STAGES = [
   ['write', 'Write the guide'],
   ['verify', 'Check every claim'],
 ];
-const KIND_LABEL = { reddit: 'Reddit', stackoverflow: 'Stack Overflow', github: 'GitHub', hackernews: 'Hacker News', forum: 'Forum' };
+const KIND_LABEL = { reddit: 'Reddit', stackoverflow: 'Stack Overflow', github: 'GitHub', hackernews: 'Hacker News', x: 'X', forum: 'Forum' };
 const INFORMS = { 'approval-time': 'informs the approval estimate', gotcha: 'informs a gotcha', setup: 'informs setup' };
 let current = null; // open EventSource
 
@@ -171,7 +171,7 @@ async function showHome(runApp, fresh = false) {
 
   const data = await fetch('/api/guides').then((r) => r.json()).catch(() => ({ guides: [] }));
   if (data.llm?.provider === 'mock') {
-    document.getElementById('mode').innerHTML = `<span class="mode-note">Demo mode: no LLM or search key is set, so new guides are placeholders. The curated guides below are real.</span>`;
+    document.getElementById('mode').innerHTML = `<span class="mode-note">Demo mode: no AI model key is set (search needs none), so new guides are placeholders. The curated guides below are real.</span>`;
   }
   document.getElementById('cards').innerHTML = data.guides.length ? data.guides.map(cardHtml).join('') : '<p>No guides yet.</p>';
   roughen();
@@ -286,7 +286,7 @@ function guideHtml(g) {
       ${g.kind === 'live' ? `<a class="btn small" data-rough data-link href="/research?app=${enc(g.app)}&fresh=1">Research again</a>` : ''}
     </div>
   </div>
-  ${g.meta?.demo ? '<div class="demo-banner" data-rough>Demo mode: no LLM or search key was set, so this is placeholder data that shows how the pipeline and checks work. It is not research.</div>' : ''}
+  ${g.meta?.demo ? '<div class="demo-banner" data-rough>Demo mode: no AI model key was set, so this is placeholder data that shows how the pipeline and checks work. It is not research.</div>' : ''}
   <p class="oneliner">${esc(s.one_liner)}</p>
 
   <div class="stats">
