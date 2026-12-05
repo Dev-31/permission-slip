@@ -20,6 +20,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const safeUrl = (u) => (/^https:\/\//i.test(u || '') ? esc(u) : '#');
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const enc = encodeURIComponent;
+const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+// "3,120 tokens in · 1,840 out · 2 model calls (of a 40,000 budget)"
+const tokenLine = (u) => `${fmt(u.input)} tokens in · ${fmt(u.output)} out · ${fmt(u.calls)} model call${u.calls === 1 ? '' : 's'}${u.budget ? ` (budget ${fmt(u.budget)})` : ''}`;
 
 function toast(msg) {
   const t = document.createElement('div');
@@ -199,6 +202,7 @@ function cardHtml(g) {
 function runAgent(app, fresh = false) {
   const box = document.getElementById('run');
   const state = Object.fromEntries(STAGES.map(([k]) => [k, { status: 'pending', lines: [] }]));
+  let usage = null;
   const render = (err) => {
     box.innerHTML = `<div class="run" data-rough>
       <h3>Researching “${esc(app)}”</h3>
@@ -206,6 +210,7 @@ function runAgent(app, fresh = false) {
         const s = state[k];
         return `<div class="stage ${s.status}"><span data-check="${s.status}"></span><span class="name">${name}</span>${s.lines.length ? `<ul>${s.lines.map((l) => `<li class="${l.warn ? 'warn' : ''}">${esc(l.msg)}${l.url ? ` <a href="${safeUrl(l.url)}" target="_blank" rel="noopener">${esc(host(l.url))}</a>` : ''}</li>`).join('')}</ul>` : ''}</div>`;
       }).join('')}
+      ${usage ? `<div class="tokens">${tokenLine(usage)}</div>` : ''}
       ${err ? `<div class="err">${esc(err)} <button class="btn small alt" id="retry">Try again</button></div>` : ''}
     </div>`;
     roughen(box);
@@ -227,6 +232,9 @@ function runAgent(app, fresh = false) {
       s.status = e.done ? 'done' : 'active';
       if (!e.done || s.lines.length < 6) s.lines.push(e);
       if (s.lines.length > 8) s.lines.splice(1, 1);
+      render();
+    } else if (e.type === 'usage') {
+      usage = e.usage;
       render();
     } else if (e.type === 'done') {
       es.close();
@@ -278,7 +286,7 @@ function guideHtml(g) {
   <div class="g-head">
     <div>
       <h1 data-underline>${esc(g.app)}</h1>
-      <div class="tags">${kind}<span class="pill">${esc(g.category || '')}</span><span class="pill">checked ${esc(g.checked_on || '?')}</span>${g.meta?.llm && !g.meta.demo ? `<span class="pill">${esc(g.meta.llm.model)} · ${esc(g.meta.seconds)}s</span>` : ''}</div>
+      <div class="tags">${kind}<span class="pill">${esc(g.category || '')}</span><span class="pill">checked ${esc(g.checked_on || '?')}</span>${g.meta?.llm && !g.meta.demo ? `<span class="pill">${esc(g.meta.llm.model)} · ${esc(g.meta.seconds)}s</span>` : ''}${g.meta?.usage && !g.meta.demo ? `<span class="pill" title="${esc(tokenLine(g.meta.usage))}">${fmt(g.meta.usage.input + g.meta.usage.output)} tokens</span>` : ''}</div>
     </div>
     <div class="g-actions">
       <button class="btn small alt" data-rough id="copy">Copy link</button>

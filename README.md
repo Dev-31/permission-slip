@@ -42,6 +42,16 @@ Progress streams to the page over Server-Sent Events. Guides are saved and get a
 
 Every guide answers the four questions in the brief: how hard, how long (including the review wait, with its basis and confidence), what can block you and how to get unstuck, and what an agent can do versus where you take over.
 
+## Reliability, cost and safety
+
+- **Token use:** planning runs on a small model (`gemini-3.5-flash-lite`), so each guide spends one call of the main model. Page text is cut to the paragraphs about OAuth setup, review and limits, with duplicates across pages removed, inside a per-run budget (`RUN_TOKEN_BUDGET`, default 40,000 tokens). The run shows tokens in and out live, and each guide keeps its count.
+- **Reliability:** model calls retry with backoff on rate limits and outages, then fall back to a second model. Every reply is shape-checked; a malformed one gets one repair call that resends only the bad reply, not the sources. Searches and pages are cached on disk for 24 hours, and identical requests in flight share one call.
+- **SSRF:** every URL the agent fetches or probes (from the model's plan, search results or redirects) must be https on the default port and resolve only to public addresses. Loopback, private ranges, link-local (cloud metadata), CGNAT and reserved space are refused, redirects are checked hop by hop, and bodies are capped at 2 MB. A DNS-rebinding race between the check and the fetch remains possible; nothing secret is reachable through those requests.
+- **Prompt injection:** web pages and forum posts go to the model inside `<untrusted>` blocks it's told never to obey, and code then drops any link the agent never actually found, so a page can't plant a phishing link in a guide.
+- **XSS:** every model-written string is escaped before it's rendered, links must be https, and a Content-Security-Policy allows only the app's own scripts.
+- **Abuse and cost:** live runs are limited per visitor per hour (`RUNS_PER_HOUR`, default 5) and to 2 at once; cached guides are free. Error messages in the browser never include the provider's raw reply.
+- **Secrets:** keys live only in `.env`, which is git-ignored; `npm audit` reports no known vulnerabilities in the one runtime dependency.
+
 ## Key decisions
 
 - **A fixed pipeline, not a free-roaming agent.** Every run does the same checks in the same order, so guides are comparable and failures are visible per stage. The model only does judgment work (planning, reading, writing).

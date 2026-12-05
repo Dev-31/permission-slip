@@ -203,3 +203,5 @@ ul.plain li { margin: 6px 0; }
   .check { grid-template-columns: 62px 1fr; }
   ol.steps > li { grid-template-columns: 44px 1fr; }
 }
+
+.run .tokens { margin-top: 10px; font-size: .9rem; color: var(--muted, #666); }

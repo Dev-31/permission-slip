@@ -8,6 +8,7 @@ import path from 'node:path';
 process.env.LLM_PROVIDER = 'mock';
 process.env.SEARCH_PROVIDER = 'mock';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pslip-'));
+process.env.RUNS_PER_HOUR = '3';
 
 const { generateGuide } = await import('../lib/agent.js');
 const { server } = await import('../server.js');
@@ -27,9 +28,12 @@ test('curated guides cite only sources they list, and every link is https', () =
 
 test('mock pipeline runs every stage and the checker catches the planted mistakes', async () => {
   const stages = new Set();
-  const g = await generateGuide('Acme', (e) => stages.add(e.stage));
+  const events = [];
+  const g = await generateGuide('Acme', (e) => { events.push(e); if (e.type === 'step') stages.add(e.stage); });
   assert.deepEqual([...stages], ['plan', 'docs', 'probe', 'community', 'write', 'verify']);
   assert.equal(g.meta.demo, true);
+  assert.equal(g.meta.usage.calls, 2, 'one plan call and one write call');
+  assert.ok(events.some((e) => e.type === 'usage' && e.usage.input > 0), 'token use is streamed');
   assert.ok(!g.community.some((c) => c.url.includes('made-up')), 'invented link dropped');
   assert.ok(g.requirements.every((r) => r.evidence === 'unverified'), 'unknown source id caught');
   assert.equal(g.steps.find((s) => s.title.startsWith('Wait 3 days')).evidence, 'check');
@@ -51,6 +55,21 @@ test('HTTP API: list, guide, markdown, live stream', async () => {
     assert.equal((await fetch(`${base}/api/guides/widgetco`)).status, 200);
     for (const p of ['/', '/g/google', '/research?app=x']) assert.match(await (await fetch(base + p)).text(), /Permission Slip/);
     assert.equal((await fetch(`${base}/..%2Fpackage.json`)).status, 404);
+
+    // Security headers on every response.
+    const h = (await fetch(`${base}/`)).headers;
+    assert.match(h.get('content-security-policy'), /script-src 'self'/);
+    assert.equal(h.get('x-content-type-options'), 'nosniff');
+    assert.equal(h.get('x-frame-options'), 'DENY');
+
+    // Control characters are stripped from the app name.
+    const odd = await (await fetch(`${base}/api/generate?app=${encodeURIComponent('Foo\u0000\nBar')}`)).text();
+    assert.match(odd, /"slug":"foo-bar"/);
+
+    // Per-client run limit (RUNS_PER_HOUR=3): Widgetco and Foo Bar used 2. Cached guides don't count.
+    assert.match(await (await fetch(`${base}/api/generate?app=Widgetco`)).text(), /"cached":true/);
+    assert.match(await (await fetch(`${base}/api/generate?app=Thirdco`)).text(), /"type":"done"/);
+    assert.match(await (await fetch(`${base}/api/generate?app=Fourthco`)).text(), /live researches in the last hour/);
   } finally {
     server.close();
   }

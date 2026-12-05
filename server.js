@@ -22,6 +22,18 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 loadDotEnv(path.join(ROOT, '.env'));
 const GEN_DIR = process.env.DATA_DIR || path.join(ROOT, 'data', 'generated');
 const MAX_LIVE_RUNS = Number(process.env.MAX_LIVE_RUNS || 2);
+// Live runs cost model tokens, so each client gets RUNS_PER_HOUR of them (default 5).
+const RUNS_PER_HOUR = Number(process.env.RUNS_PER_HOUR || 5);
+const runLog = new Map(); // client -> [timestamps]
+
+// Same headers on every response. The page loads only its own scripts; fonts come from Google Fonts.
+const SECURITY_HEADERS = {
+  'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'x-frame-options': 'DENY',
+  'cross-origin-opener-policy': 'same-origin',
+};
 fs.mkdirSync(GEN_DIR, { recursive: true });
 
 // Curated guides were checked by hand against the official pages, so only the structural
@@ -51,6 +63,7 @@ const STATIC = {
 let liveRuns = 0;
 
 export const server = http.createServer(async (req, res) => {
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
   try {
@@ -87,11 +100,12 @@ export const server = http.createServer(async (req, res) => {
 });
 
 async function generate(url, req, res) {
-  const app = (url.searchParams.get('app') || '').trim().slice(0, 120);
+  // An app name or a website: printable characters only, no control characters, short.
+  const app = (url.searchParams.get('app') || '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!app) return json(res, { error: 'Type an app name or website.' }, 400);
 
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
-  const emit = (e) => res.write(`data: ${JSON.stringify(e)}\n\n`);
+  const emit = (e) => { if (!res.writableEnded && !res.destroyed) res.write(`data: ${JSON.stringify(e)}\n\n`); };
 
   // Re-use a guide made in the last 7 days unless ?fresh=1.
   const existing = guides.get(slugify(app));
@@ -106,21 +120,50 @@ async function generate(url, req, res) {
     emit({ type: 'error', msg: 'The agent is busy with other apps right now. Try again in a minute.' });
     return res.end();
   }
+  const who = clientId(req);
+  const recent = (runLog.get(who) || []).filter((t) => Date.now() - t < 3600e3);
+  if (recent.length >= RUNS_PER_HOUR) {
+    emit({ type: 'error', msg: `You've run ${RUNS_PER_HOUR} live researches in the last hour. Try again later, or open a guide from the library.` });
+    return res.end();
+  }
+  runLog.set(who, [...recent, Date.now()]);
+  if (runLog.size > 10_000) runLog.clear();
   liveRuns++;
-  const ping = setInterval(() => res.write(': ping\n\n'), 15_000);
+  let closed = false;
+  req.on('close', () => { closed = true; });
+  const ping = setInterval(() => !closed && res.write(': ping\n\n'), 15_000);
   try {
     const guide = await generateGuide(app, emit);
     fs.writeFileSync(path.join(GEN_DIR, `${guide.slug}.json`), JSON.stringify(guide, null, 2));
     guides.set(guide.slug, guide);
     emit({ type: 'done', slug: guide.slug });
   } catch (e) {
-    console.error(e);
-    emit({ type: 'error', msg: `The agent stopped: ${e.message}` });
+    // Full detail (including any provider error body) stays in the server log.
+    console.error(e, e.detail || '');
+    emit({ type: 'error', msg: `The agent stopped: ${publicMessage(e)}` });
   } finally {
     clearInterval(ping);
     liveRuns--;
     res.end();
   }
+}
+
+// Who is asking, for the per-client run limit. Behind a proxy, set TRUST_PROXY=1 to use X-Forwarded-For.
+function clientId(req) {
+  if (process.env.TRUST_PROXY === '1') {
+    const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    if (fwd) return fwd;
+  }
+  return req.socket.remoteAddress || 'unknown';
+}
+
+// Errors shown in the browser say what happened, never the provider's raw reply.
+function publicMessage(e) {
+  if (e.status === 429) return 'the AI model is rate-limited right now (free-tier quota). Try again later.';
+  if (e.status === 401 || e.status === 403) return 'the AI model key was refused. Check the key in .env.';
+  if (e.status) return `the AI model returned an error (HTTP ${e.status}).`;
+  if (/is not set$/.test(e.message)) return 'no AI model key is set.';
+  return String(e.message || 'unknown error').replace(/https?:\/\/\S+/g, '[link]').slice(0, 200);
 }
 
 function card(g) {
