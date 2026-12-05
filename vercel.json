@@ -6,7 +6,7 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 300,
-      "includeFiles": "{guides/**,public/index.html,lib/**}"
+      "includeFiles": "{guides/**,public/index.html,public/markdown.js,lib/**}"
     }
   },
   "rewrites": [

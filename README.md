@@ -38,7 +38,7 @@ plan → read official docs → probe endpoints → what developers say → writ
 - **Write** (LLM): a guide in a fixed schema (`lib/schema.js`), citing source ids on every step, requirement and gotcha.
 - **Verify** (code, not the model): drops sources and posts the agent never opened or found; removes unknown source ids; marks uncited claims unverified; and if a claim states a number, that number must appear in the cited page or the claim is flagged "check this".
 
-Progress streams to the page over Server-Sent Events. Guides are saved and get a shareable link (`/g/<app>`) and a Markdown download. Each guide shows how third-party apps get in (OAuth app, API key or none), and warns when none of its official sources is on the product's own site.
+Progress streams to the page over Server-Sent Events. Every guide has a shareable link and a Markdown download. Library guides link to `/g/<app>`; an agent guide's link carries the guide itself after `#guide=` (compressed, about 2-5 KB), so it opens on any device without a database. A guide opened from such a link says so and suggests a Recheck, since anyone can edit a link. Each guide shows how third-party apps get in (OAuth app, API key or none), and warns when none of its official sources is on the product's own site.
 
 **Recheck** brings a guide up to date cheaply. Each guide stores a fingerprint of every page it read. Recheck reloads those pages (no search) and stops with zero model calls if none changed. Otherwise the small model compares only the changed pages with the claims that cite them, and the main model rewrites only the claims it flags. The code checker then runs again, and the page shows what changed since the last check. The browser keeps the guides you opened, so you can come back weeks later and recheck the version you read.
 
@@ -48,11 +48,12 @@ Every guide answers the four questions in the brief: how hard, how long (includi
 
 - **Token use:** planning runs on a small model (`gemini-3.5-flash-lite`), so each guide spends one call of the main model. Page text is cut to the paragraphs about OAuth setup, review and limits, with duplicates across pages removed, inside a per-run budget (`RUN_TOKEN_BUDGET`, default 40,000 tokens). The run shows tokens in and out live, and each guide keeps its count.
 - **Reliability:** model calls retry with backoff on rate limits and outages, then fall back to a second model. Every reply is shape-checked; a malformed one gets one repair call that resends only the bad reply, not the sources. Searches and pages are cached on disk for 24 hours, and identical requests in flight share one call.
-- **SSRF:** every URL the agent fetches or probes (from the model's plan, search results or redirects) must be https on the default port and resolve only to public addresses. Loopback, private ranges, link-local (cloud metadata), CGNAT and reserved space are refused, redirects are checked hop by hop, and bodies are capped at 2 MB. A DNS-rebinding race between the check and the fetch remains possible; nothing secret is reachable through those requests.
+- **SSRF:** every URL the agent fetches or probes (from the model's plan, search results or redirects) must be https on the default port and resolve only to public addresses. Loopback, private ranges, link-local (cloud metadata), CGNAT and reserved space are refused, including IPv4 written inside IPv6 (`[::ffff:127.0.0.1]`) and host names with a trailing dot, redirects are checked hop by hop, and bodies are capped at 2 MB. A DNS-rebinding race between the check and the fetch remains possible; nothing secret is reachable through those requests.
 - **Prompt injection:** web pages and forum posts go to the model inside `<untrusted>` blocks it's told never to obey, and code then drops any link the agent never actually found, so a page can't plant a phishing link in a guide.
 - **XSS:** every model-written string is escaped before it's rendered, links must be https, and a Content-Security-Policy allows only the app's own scripts.
+- **Shared links:** a guide inside a link is size-capped (a compressed bomb is cut off), shape-checked, must match the page's slug, can't claim to be a hand-checked library guide, is rendered through the same escaping, and is never saved in the visitor's browser.
 - **Abuse and cost:** live runs are limited per visitor per hour (`RUNS_PER_HOUR`, default 5) and to 2 at once; cached guides are free. Error messages in the browser never include the provider's raw reply.
-- **Secrets:** keys live only in `.env`, which is git-ignored; `npm audit` reports no known vulnerabilities in the one runtime dependency.
+- **Secrets:** keys live only in `.env` (or Vercel's environment settings), which is git-ignored. A secret scan of the full git history (detect-secrets plus key patterns) found nothing, and `npm audit` reports no known vulnerabilities.
 
 ## Key decisions
 
@@ -83,7 +84,7 @@ Every guide answers the four questions in the brief: how hard, how long (includi
 - X search through Agent Reach reuses a browser login on the machine running it, so it's off by default and not for a hosted deploy.
 - Approval times for most providers are developer reports, not commitments; guides say which.
 - No accounts, no queue, no cache beyond 7 days per app; two live runs at a time.
-- On Vercel, agent guides live in one server instance's temporary storage, so they're also kept in the browser that made or opened them. A shared store would fix this; see `future-plan.md`.
+- On Vercel, agent guides live in one server instance's temporary storage, so they're also kept in the browser that made or opened them, and shared links carry the guide. The per-visitor run limit is also per instance. A shared store would fix both; see `future-plan.md`.
 
 ## Ideas I'd build next
 

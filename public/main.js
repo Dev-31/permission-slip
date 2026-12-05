@@ -3,6 +3,8 @@
 // https links are rendered.
 
 import { diffGuides } from './diff.js';
+import { packGuide, unpackGuide } from './share.js';
+import { toMarkdown } from './markdown.js';
 
 const $app = document.getElementById('app');
 const STAGES = [
@@ -290,6 +292,12 @@ function runAgent(app, fresh = false) {
 async function showGuide(slug, given = null, diff = null) {
   if (given) return renderGuide(given, diff);
   $app.innerHTML = '<div class="loading">Opening the guide…</div>';
+  // A shared link carries the guide itself after #guide=, so it opens on any device.
+  const packed = location.hash.startsWith('#guide=') ? location.hash.slice(7) : '';
+  if (packed) {
+    const shared = await unpackGuide(packed, slug);
+    if (shared) return renderGuide(shared, null, { shared: true });
+  }
   const res = await fetch(`/api/guides/${enc(slug)}`).catch(() => ({ ok: false }));
   const fromServer = res.ok ? await res.json().catch(() => null) : null;
   // Agent guides live on one server instance for a while only, so the page that just made a guide,
@@ -306,14 +314,27 @@ async function showGuide(slug, given = null, diff = null) {
 
 const stamp = (g) => Date.parse(g.rechecked_at || g.generated_at || g.checked_on || 0) || 0;
 
-function renderGuide(g, diff = null) {
+function renderGuide(g, diff = null, { shared = false } = {}) {
   document.title = `${g.app} OAuth app guide · Permission Slip`;
-  if ((g.kind === 'live' && !g.meta?.demo) || g.recheck) local.put(g);
-  $app.innerHTML = guideHtml(g, diff);
+  // A guide from someone else's link is shown, never kept: it may not be what this site wrote.
+  if (!shared && ((g.kind === 'live' && !g.meta?.demo) || g.recheck)) local.put(g);
+  $app.innerHTML = guideHtml(g, diff, shared);
   roughen();
   document.getElementById('recheck')?.addEventListener('click', () => runRecheck(g));
   document.getElementById('copy')?.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(location.href); toast('Link copied'); } catch { toast(location.href); }
+    // Library guides live on the server, so their plain link works anywhere. Agent guides and
+    // rechecked copies may not be on the server that answers, so the link carries the guide.
+    const own = g.kind === 'curated' && !g.recheck;
+    const url = own ? `${location.origin}/g/${enc(g.slug)}` : `${location.origin}/g/${enc(g.slug)}#guide=${await packGuide(g)}`;
+    try { await navigator.clipboard.writeText(url); toast(own ? 'Link copied' : 'Link copied. The guide travels inside it.'); } catch { toast('Copy failed. Select the address bar instead.'); history.replaceState(null, '', url); }
+  });
+  document.getElementById('md')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([toMarkdown(g)], { type: 'text/markdown' }));
+    a.download = `${g.slug}-oauth-guide.md`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   });
 }
 
@@ -390,7 +411,7 @@ function diffHtml(d, r = {}) {
 const AUTH = { oauth: ['OAuth app', 'Users connect through an OAuth consent screen; you register an app.'], api_key: ['API key', 'Access is a key you create; no OAuth app or review.'], none: ['No auth', 'Public access, nothing to register.'], mixed: ['OAuth + API key', 'Both exist; pick by use case.'] };
 const authPill = (a) => (AUTH[a] ? `<span class="pill auth ${esc(a)}" title="${esc(AUTH[a][1])}">access: ${esc(AUTH[a][0])}</span>` : '');
 
-function guideHtml(g, diff = null) {
+function guideHtml(g, diff = null, shared = false) {
   const s = g.summary || {};
   const a = s.approval || {};
   const src = Object.fromEntries((g.sources || []).map((x) => [x.id, x]));
@@ -413,7 +434,7 @@ function guideHtml(g, diff = null) {
     </div>
     <div class="g-actions">
       <button class="btn small alt" data-rough id="copy">Copy link</button>
-      <a class="btn small alt" data-rough href="/api/guides/${enc(g.slug)}.md">Download Markdown</a>
+      <a class="btn small alt" data-rough id="md" href="/api/guides/${enc(g.slug)}.md">Download Markdown</a>
       ${g.meta?.demo ? '' : `<button class="btn small" data-rough id="recheck" title="Reload this guide's sources and update only what changed">Recheck</button>`}
       ${g.kind === 'live' && !g.meta?.demo ? `<a class="btn small alt" data-rough data-link href="/research?app=${enc(g.app)}&fresh=1" title="New search, new developer posts, new guide">Research from scratch</a>` : ''}
     </div>
@@ -421,6 +442,7 @@ function guideHtml(g, diff = null) {
   ${diff ? '' : `<div class="muted small">Last checked ${esc(daysAgo(g.rechecked_at || g.generated_at || g.checked_on) || g.checked_on || '?')}. Recheck reloads the pages this guide cites and only asks the AI about pages that changed.</div>`}
   <div id="recheck-run"></div>
   ${diff ? diffHtml(diff, g.recheck) : ''}
+  ${shared ? '<div class="site-warning" data-rough><b>Opened from a shared link.</b> This guide came inside the link, not from this site, so anyone could have edited it. Press Recheck to check it against its sources before you rely on it.</div>' : ''}
   ${g.site_warning ? `<div class="site-warning" data-rough><b>Check the sources.</b> ${esc(g.site_warning)}</div>` : ''}
   ${g.meta?.demo ? '<div class="demo-banner" data-rough>Demo mode: no AI model key was set, so this is placeholder data that shows how the pipeline and checks work. It is not research.</div>' : ''}
   <p class="oneliner">${esc(s.one_liner)}</p>
