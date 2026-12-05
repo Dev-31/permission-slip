@@ -2,6 +2,7 @@
   "slug": "github",
   "app": "GitHub",
   "category": "Developer tools",
+  "auth": "oauth",
   "homepage": "https://github.com/settings/developers",
   "kind": "curated",
   "checked_on": "2026-12-05",
@@ -21,34 +22,160 @@
     "start_here": "Decide GitHub App or OAuth app first (GitHub recommends GitHub Apps), then open Settings > Developer settings on github.com."
   },
   "paths": [
-    { "name": "GitHub App (recommended by GitHub)", "when": "Your agent works on specific repos, or should act on its own as well as for a user", "effort": "Slightly more setup: pick fine-grained permissions and handle installs" },
-    { "name": "OAuth app", "when": "You need enterprise-level resources, or a simple 'act as this user' token with broad scopes", "effort": "Fastest; broad scopes such as repo" }
+    {
+      "name": "GitHub App (recommended by GitHub)",
+      "when": "Your agent works on specific repos, or should act on its own as well as for a user",
+      "effort": "Slightly more setup: pick fine-grained permissions and handle installs"
+    },
+    {
+      "name": "OAuth app",
+      "when": "You need enterprise-level resources, or a simple 'act as this user' token with broad scopes",
+      "effort": "Fastest; broad scopes such as repo"
+    }
   ],
   "steps": [
-    { "title": "Choose GitHub App or OAuth app", "detail": "GitHub Apps get fine-grained permissions, per-repo access and short-lived tokens, and aren't blocked by org application policies. OAuth apps use broad scopes and reach everything the user can.", "who": "both", "time": "10 min", "sources": ["S1"] },
-    { "title": "Register the app", "detail": "Settings > Developer settings > OAuth apps > New OAuth app (or Register a new application). Fill in the name, homepage URL, optional description and callback URL.", "who": "you", "time": "5 min", "sources": ["S2"] },
-    { "title": "Add callback URLs", "detail": "Up to 10 callback URLs. If you connect through Composio with your own app, add https://backend.composio.dev/api/v3/toolkits/auth/callback.", "who": "you", "time": "2 min", "sources": ["S2", "S5", "S0"] },
-    { "title": "Decide on token expiry", "detail": "'Expire user access tokens' is on by default: access tokens last 8 hours and refresh tokens 6 months. Leave it on and make sure your code refreshes tokens.", "who": "both", "time": "5 min", "sources": ["S2", "S5"] },
-    { "title": "Enable Device Flow if your agent runs in a terminal", "detail": "Tick Enable Device Flow when users authorize from a CLI or a device without a browser.", "who": "you", "time": "1 min", "sources": ["S2"] },
-    { "title": "Test the flow with an organization account", "detail": "Connect a test user who belongs to an org with default settings, so you see the owner-approval step your real users will hit.", "who": "you", "time": "15 min", "sources": ["S3"] },
-    { "title": "Tell users how to get org approval", "detail": "Members can request owner approval for an OAuth app, and owners get a notification. Put this in your onboarding so users aren't stuck.", "who": "agent", "time": "15 min", "sources": ["S3"] }
+    {
+      "title": "Choose GitHub App or OAuth app",
+      "detail": "GitHub Apps get fine-grained permissions, per-repo access and short-lived tokens, and aren't blocked by org application policies. OAuth apps use broad scopes and reach everything the user can.",
+      "who": "both",
+      "time": "10 min",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "title": "Register the app",
+      "detail": "Settings > Developer settings > OAuth apps > New OAuth app (or Register a new application). Fill in the name, homepage URL, optional description and callback URL.",
+      "who": "you",
+      "time": "5 min",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "title": "Add callback URLs",
+      "detail": "Up to 10 callback URLs. If you connect through Composio with your own app, add https://backend.composio.dev/api/v3/toolkits/auth/callback.",
+      "who": "you",
+      "time": "2 min",
+      "sources": [
+        "S2",
+        "S5",
+        "S0"
+      ]
+    },
+    {
+      "title": "Decide on token expiry",
+      "detail": "'Expire user access tokens' is on by default: access tokens last 8 hours and refresh tokens 6 months. Leave it on and make sure your code refreshes tokens.",
+      "who": "both",
+      "time": "5 min",
+      "sources": [
+        "S2",
+        "S5"
+      ]
+    },
+    {
+      "title": "Enable Device Flow if your agent runs in a terminal",
+      "detail": "Tick Enable Device Flow when users authorize from a CLI or a device without a browser.",
+      "who": "you",
+      "time": "1 min",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "title": "Test the flow with an organization account",
+      "detail": "Connect a test user who belongs to an org with default settings, so you see the owner-approval step your real users will hit.",
+      "who": "you",
+      "time": "15 min",
+      "sources": [
+        "S3"
+      ]
+    },
+    {
+      "title": "Tell users how to get org approval",
+      "detail": "Members can request owner approval for an OAuth app, and owners get a notification. Put this in your onboarding so users aren't stuck.",
+      "who": "agent",
+      "time": "15 min",
+      "sources": [
+        "S3"
+      ]
+    }
   ],
   "requirements": [
-    { "text": "A GitHub account (personal or organization) to own the app; one owner can have up to 100 OAuth apps", "sources": ["S2"] },
-    { "text": "A homepage URL and at least one callback URL", "sources": ["S2"] },
-    { "text": "Code that handles refresh tokens if token expiry stays on", "sources": ["S5"] }
+    {
+      "text": "A GitHub account (personal or organization) to own the app; one owner can have up to 100 OAuth apps",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "text": "A homepage URL and at least one callback URL",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "text": "Code that handles refresh tokens if token expiry stays on",
+      "sources": [
+        "S5"
+      ]
+    }
   ],
   "gotchas": [
-    { "title": "New orgs block OAuth apps by default", "detail": "When OAuth app access restrictions are on, members can't grant your app access to org resources until an owner approves it. Users see the connection 'work' but org repos are missing.", "severity": "high", "sources": ["S3"] },
-    { "title": "Tokens now expire for new OAuth apps", "detail": "Since August 2026, new OAuth apps get 8-hour access tokens and 6-month refresh tokens by default. Older tutorials say OAuth app tokens never expire.", "severity": "high", "sources": ["S5"] },
-    { "title": "Wildcard redirect matching is on for single-URI apps", "detail": "GitHub turned on wildcard matching for apps with one redirect URI. GitHub warns this can be abused if the site lacks control over its routes, so add explicit URIs.", "severity": "medium", "sources": ["S5"] },
-    { "title": "OAuth app tokens share the user's rate limit", "detail": "5,000 requests per hour per user token, so a busy agent acting for one user can run out. GitHub App installation limits scale with repos and users.", "severity": "medium", "sources": ["S1"] },
-    { "title": "Broad scopes scare security-minded orgs", "detail": "OAuth apps can't ask for granular permissions, which makes org owners slower to approve them.", "severity": "medium", "sources": ["S1"] }
+    {
+      "title": "New orgs block OAuth apps by default",
+      "detail": "When OAuth app access restrictions are on, members can't grant your app access to org resources until an owner approves it. Users see the connection 'work' but org repos are missing.",
+      "severity": "high",
+      "sources": [
+        "S3"
+      ]
+    },
+    {
+      "title": "Tokens now expire for new OAuth apps",
+      "detail": "Since August 2026, new OAuth apps get 8-hour access tokens and 6-month refresh tokens by default. Older tutorials say OAuth app tokens never expire.",
+      "severity": "high",
+      "sources": [
+        "S5"
+      ]
+    },
+    {
+      "title": "Wildcard redirect matching is on for single-URI apps",
+      "detail": "GitHub turned on wildcard matching for apps with one redirect URI. GitHub warns this can be abused if the site lacks control over its routes, so add explicit URIs.",
+      "severity": "medium",
+      "sources": [
+        "S5"
+      ]
+    },
+    {
+      "title": "OAuth app tokens share the user's rate limit",
+      "detail": "5,000 requests per hour per user token, so a busy agent acting for one user can run out. GitHub App installation limits scale with repos and users.",
+      "severity": "medium",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "title": "Broad scopes scare security-minded orgs",
+      "detail": "OAuth apps can't ask for granular permissions, which makes org owners slower to approve them.",
+      "severity": "medium",
+      "sources": [
+        "S1"
+      ]
+    }
   ],
   "blockers": [
-    { "blocker": "A user connected but your agent can't see their org's repos", "what_to_do": "The org has OAuth app restrictions on. Ask the user to request owner approval, or ask the owner to approve your app in the org's third-party access settings." },
-    { "blocker": "Org approval of a GitHub App install can't be tied back to the user who asked", "what_to_do": "A known gap (GitHub community discussion since 2022): match the new installation by the user's org membership, or have the user retry after approval." },
-    { "blocker": "Tokens stop working after 8 hours", "what_to_do": "Store and use the refresh token, or turn off token expiry only while you update an SDK that can't refresh." }
+    {
+      "blocker": "A user connected but your agent can't see their org's repos",
+      "what_to_do": "The org has OAuth app restrictions on. Ask the user to request owner approval, or ask the owner to approve your app in the org's third-party access settings."
+    },
+    {
+      "blocker": "Org approval of a GitHub App install can't be tied back to the user who asked",
+      "what_to_do": "A known gap (GitHub community discussion since 2022): match the new installation by the user's org membership, or have the user retry after approval."
+    },
+    {
+      "blocker": "Tokens stop working after 8 hours",
+      "what_to_do": "Store and use the refresh token, or turn off token expiry only while you update an SDK that can't refresh."
+    }
   ],
   "agent_vs_you": {
     "agent": [
@@ -65,21 +192,55 @@
   },
   "composio": {
     "own_app_checks": [
-      { "signal": "Your users should see your app name on GitHub's authorize screen", "applies": "yes", "note": "Composio suggests your own credentials for providers with consent screens, GitHub included. Here it costs you about 15 minutes, since GitHub has no review." },
-      { "signal": "You'll hit shared rate limits", "applies": "maybe", "note": "OAuth tokens use each user's own 5,000/hour limit, but some limits apply per app." },
-      { "signal": "You need scopes or permissions Composio's app doesn't request", "applies": "maybe", "note": "Check the GitHub toolkit's scopes in Composio first." },
-      { "signal": "Org owners must approve the app", "applies": "yes", "note": "Owners approve whichever app is used. Approving Composio's app is still a separate step from approving your own later." }
+      {
+        "signal": "Your users should see your app name on GitHub's authorize screen",
+        "applies": "yes",
+        "note": "Composio suggests your own credentials for providers with consent screens, GitHub included. Here it costs you about 15 minutes, since GitHub has no review."
+      },
+      {
+        "signal": "You'll hit shared rate limits",
+        "applies": "maybe",
+        "note": "OAuth tokens use each user's own 5,000/hour limit, but some limits apply per app."
+      },
+      {
+        "signal": "You need scopes or permissions Composio's app doesn't request",
+        "applies": "maybe",
+        "note": "Check the GitHub toolkit's scopes in Composio first."
+      },
+      {
+        "signal": "Org owners must approve the app",
+        "applies": "yes",
+        "note": "Owners approve whichever app is used. Approving Composio's app is still a separate step from approving your own later."
+      }
     ],
     "switching": [
       "Register your own GitHub app (no review) and add Composio's callback URL.",
       "Create a custom auth config in Composio with the client ID and secret.",
       "Each user reconnects once, and orgs with restrictions approve your app again."
     ],
-    "sources": ["S0"]
+    "sources": [
+      "S0"
+    ]
   },
   "community": [
-    { "id": "C1", "kind": "github", "title": "How to make GitHub app connect after approval (#42351)", "url": "https://github.com/orgs/community/discussions/42351", "date": "2022-12-22", "summary": "When an org owner approves an install later, the app can't tell which user asked; still unresolved, with replies into 2026.", "informs": "gotcha" },
-    { "id": "C2", "kind": "github", "title": "Errors working with private repos on GitHub orgs (gitpod #8076)", "url": "https://github.com/gitpod-io/gitpod/issues/8076", "date": "", "summary": "A real product hit the default org block: the app was installed but org private repos failed until an admin granted access.", "informs": "gotcha" }
+    {
+      "id": "C1",
+      "kind": "github",
+      "title": "How to make GitHub app connect after approval (#42351)",
+      "url": "https://github.com/orgs/community/discussions/42351",
+      "date": "2022-12-22",
+      "summary": "When an org owner approves an install later, the app can't tell which user asked; still unresolved, with replies into 2026.",
+      "informs": "gotcha"
+    },
+    {
+      "id": "C2",
+      "kind": "github",
+      "title": "Errors working with private repos on GitHub orgs (gitpod #8076)",
+      "url": "https://github.com/gitpod-io/gitpod/issues/8076",
+      "date": "",
+      "summary": "A real product hit the default org block: the app was installed but org private repos failed until an admin granted access.",
+      "informs": "gotcha"
+    }
   ],
   "evidence": {
     "tested": [],
@@ -94,11 +255,47 @@
     ]
   },
   "sources": [
-    { "id": "S0", "title": "Composio docs: When to use your own developer credentials", "url": "https://docs.composio.dev/docs/custom-app-vs-managed-app", "kind": "composio", "accessed": "2026-12-05" },
-    { "id": "S1", "title": "Differences between GitHub Apps and OAuth apps", "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps", "kind": "official", "accessed": "2026-12-05" },
-    { "id": "S2", "title": "Creating an OAuth app", "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app", "kind": "official", "accessed": "2026-12-05" },
-    { "id": "S3", "title": "About OAuth app access restrictions", "url": "https://docs.github.com/en/organizations/managing-oauth-access-to-your-organizations-data/about-oauth-app-access-restrictions", "kind": "official", "accessed": "2026-12-05" },
-    { "id": "S4", "title": "Refreshing user access tokens (GitHub Apps)", "url": "https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/refreshing-user-access-tokens", "kind": "official", "accessed": "2026-12-05" },
-    { "id": "S5", "title": "GitHub changelog: Multiple redirect URIs and token refresh for OAuth apps (Aug 14, 2026)", "url": "https://github.blog/changelog/2026-08-14-multiple-redirect-uris-and-token-refresh-for-oauth-apps", "kind": "official", "accessed": "2026-12-05" }
+    {
+      "id": "S0",
+      "title": "Composio docs: When to use your own developer credentials",
+      "url": "https://docs.composio.dev/docs/custom-app-vs-managed-app",
+      "kind": "composio",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S1",
+      "title": "Differences between GitHub Apps and OAuth apps",
+      "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S2",
+      "title": "Creating an OAuth app",
+      "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S3",
+      "title": "About OAuth app access restrictions",
+      "url": "https://docs.github.com/en/organizations/managing-oauth-access-to-your-organizations-data/about-oauth-app-access-restrictions",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S4",
+      "title": "Refreshing user access tokens (GitHub Apps)",
+      "url": "https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/refreshing-user-access-tokens",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S5",
+      "title": "GitHub changelog: Multiple redirect URIs and token refresh for OAuth apps (Aug 14, 2026)",
+      "url": "https://github.blog/changelog/2026-08-14-multiple-redirect-uris-and-token-refresh-for-oauth-apps",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    }
   ]
 }

@@ -2,6 +2,7 @@
   "slug": "google",
   "app": "Google (Gmail, Drive, Calendar)",
   "category": "Google Workspace APIs",
+  "auth": "oauth",
   "homepage": "https://console.cloud.google.com",
   "kind": "curated",
   "checked_on": "2026-12-05",
@@ -21,43 +22,241 @@
     "start_here": "List the exact Google scopes your agent needs, then look up each one's tier (non-sensitive, sensitive, restricted) on the Data Access page of the Google Cloud Console. The tier decides everything else."
   },
   "paths": [
-    { "name": "Non-sensitive scopes only (sign-in, email, profile)", "when": "Your agent only needs who the user is", "effort": "No review. Brand verification only if you want your logo shown." },
-    { "name": "Sensitive scopes (e.g. Calendar, gmail.send)", "when": "Your agent reads or writes user data that Google marks sensitive", "effort": "Verification: domain proof, privacy policy, demo video, scope justification" },
-    { "name": "Restricted scopes (e.g. reading Gmail, full Drive)", "when": "Your agent reads mailboxes or whole drives", "effort": "Everything above plus a CASA security assessment every year" }
+    {
+      "name": "Non-sensitive scopes only (sign-in, email, profile)",
+      "when": "Your agent only needs who the user is",
+      "effort": "No review. Brand verification only if you want your logo shown."
+    },
+    {
+      "name": "Sensitive scopes (e.g. Calendar, gmail.send)",
+      "when": "Your agent reads or writes user data that Google marks sensitive",
+      "effort": "Verification: domain proof, privacy policy, demo video, scope justification"
+    },
+    {
+      "name": "Restricted scopes (e.g. reading Gmail, full Drive)",
+      "when": "Your agent reads mailboxes or whole drives",
+      "effort": "Everything above plus a CASA security assessment every year"
+    }
   ],
   "steps": [
-    { "title": "Create a Google Cloud project and enable the APIs", "detail": "In the Cloud Console, create or pick a project and enable each API in the API Library (Gmail API, Drive API, and so on).", "who": "you", "time": "10 min", "sources": ["S2"] },
-    { "title": "Pick the narrowest scopes", "detail": "Google asks you to request only the narrowest scopes your feature needs, and the console labels each one non-sensitive, sensitive or restricted. An agent can map your features to the smallest scope set.", "who": "both", "time": "20 min", "sources": ["S1", "S2"] },
-    { "title": "Configure the consent screen", "detail": "App name, support email, logo, homepage, privacy policy, terms, authorized domains, developer contact, scopes and test users.", "who": "you", "time": "20 min", "sources": ["S2"] },
-    { "title": "Create the OAuth client and add the redirect URI", "detail": "Create credentials for a Web application. If you connect through Composio with your own app, add https://backend.composio.dev/api/v3/toolkits/auth/callback as a redirect URI.", "who": "you", "time": "5 min", "sources": ["S2", "S0"] },
-    { "title": "Test with test users while in Testing status", "detail": "In Testing status, refresh tokens expire after 7 days unless you only ask for name, email and profile, so expect test connections to break weekly.", "who": "you", "time": "1 hour", "sources": ["S5"] },
-    { "title": "Prove you own your domain", "detail": "Verify every authorized domain in Google Search Console with an account tied to the project. Host the privacy policy on the same domain as the home page.", "who": "you", "time": "30 min", "sources": ["S7", "S8"] },
-    { "title": "Write the scope justifications", "detail": "For each sensitive or restricted scope, explain how it is used and why a narrower scope is not enough. An agent can draft these from your feature list.", "who": "agent", "time": "30 min", "sources": ["S7", "S9"] },
-    { "title": "Record the demo video", "detail": "Upload to YouTube as Unlisted. Show the consent flow in English, the app name on the consent screen, the OAuth client ID in the address bar, and each sensitive scope in use. An agent can write the shot list.", "who": "both", "time": "1-2 hours", "sources": ["S7", "S9"] },
-    { "title": "Publish to production and submit for verification", "detail": "Publish the app, click Prepare for Verification, confirm details and submit. Apps still in testing or staging can't be verified.", "who": "you", "time": "15 min", "sources": ["S2"] },
-    { "title": "Answer the review team by email", "detail": "Google reviews by email with project owners and editors, and its timelines depend on how fast you reply. Keep those contacts current and watch that inbox.", "who": "you", "time": "2-3 business days to 6 weeks", "sources": ["S2", "S6"] },
-    { "title": "Restricted scopes only: pass the CASA security assessment", "detail": "Google asks you to start it once the rest of the review is done. An empanelled assessor issues a Letter of Validation; Google charges nothing, the assessor sets the price, and it repeats every year.", "who": "you", "time": "Several weeks, then yearly", "sources": ["S4", "S6", "S9"] }
+    {
+      "title": "Create a Google Cloud project and enable the APIs",
+      "detail": "In the Cloud Console, create or pick a project and enable each API in the API Library (Gmail API, Drive API, and so on).",
+      "who": "you",
+      "time": "10 min",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "title": "Pick the narrowest scopes",
+      "detail": "Google asks you to request only the narrowest scopes your feature needs, and the console labels each one non-sensitive, sensitive or restricted. An agent can map your features to the smallest scope set.",
+      "who": "both",
+      "time": "20 min",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "title": "Configure the consent screen",
+      "detail": "App name, support email, logo, homepage, privacy policy, terms, authorized domains, developer contact, scopes and test users.",
+      "who": "you",
+      "time": "20 min",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "title": "Create the OAuth client and add the redirect URI",
+      "detail": "Create credentials for a Web application. If you connect through Composio with your own app, add https://backend.composio.dev/api/v3/toolkits/auth/callback as a redirect URI.",
+      "who": "you",
+      "time": "5 min",
+      "sources": [
+        "S2",
+        "S0"
+      ]
+    },
+    {
+      "title": "Test with test users while in Testing status",
+      "detail": "In Testing status, refresh tokens expire after 7 days unless you only ask for name, email and profile, so expect test connections to break weekly.",
+      "who": "you",
+      "time": "1 hour",
+      "sources": [
+        "S5"
+      ]
+    },
+    {
+      "title": "Prove you own your domain",
+      "detail": "Verify every authorized domain in Google Search Console with an account tied to the project. Host the privacy policy on the same domain as the home page.",
+      "who": "you",
+      "time": "30 min",
+      "sources": [
+        "S7",
+        "S8"
+      ]
+    },
+    {
+      "title": "Write the scope justifications",
+      "detail": "For each sensitive or restricted scope, explain how it is used and why a narrower scope is not enough. An agent can draft these from your feature list.",
+      "who": "agent",
+      "time": "30 min",
+      "sources": [
+        "S7",
+        "S9"
+      ]
+    },
+    {
+      "title": "Record the demo video",
+      "detail": "Upload to YouTube as Unlisted. Show the consent flow in English, the app name on the consent screen, the OAuth client ID in the address bar, and each sensitive scope in use. An agent can write the shot list.",
+      "who": "both",
+      "time": "1-2 hours",
+      "sources": [
+        "S7",
+        "S9"
+      ]
+    },
+    {
+      "title": "Publish to production and submit for verification",
+      "detail": "Publish the app, click Prepare for Verification, confirm details and submit. Apps still in testing or staging can't be verified.",
+      "who": "you",
+      "time": "15 min",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "title": "Answer the review team by email",
+      "detail": "Google reviews by email with project owners and editors, and its timelines depend on how fast you reply. Keep those contacts current and watch that inbox.",
+      "who": "you",
+      "time": "2-3 business days to 6 weeks",
+      "sources": [
+        "S2",
+        "S6"
+      ]
+    },
+    {
+      "title": "Restricted scopes only: pass the CASA security assessment",
+      "detail": "Google asks you to start it once the rest of the review is done. An empanelled assessor issues a Letter of Validation; Google charges nothing, the assessor sets the price, and it repeats every year.",
+      "who": "you",
+      "time": "Several weeks, then yearly",
+      "sources": [
+        "S4",
+        "S6",
+        "S9"
+      ]
+    }
   ],
   "requirements": [
-    { "text": "A public home page that clearly relates to the app, with a privacy policy on the same domain", "sources": ["S8", "S7"] },
-    { "text": "Authorized domains verified in Google Search Console", "sources": ["S7", "S8"] },
-    { "text": "An unlisted YouTube demo video for sensitive and restricted scopes", "sources": ["S7", "S9"] },
-    { "text": "A written justification for every sensitive and restricted scope", "sources": ["S7", "S9"] },
-    { "text": "For restricted scopes: a privacy policy that meets the Google API Services User Data Policy and its Limited Use rules", "sources": ["S9"] },
-    { "text": "For restricted scopes: a CASA Letter of Validation, renewed every 12 months", "sources": ["S4", "S9"] }
+    {
+      "text": "A public home page that clearly relates to the app, with a privacy policy on the same domain",
+      "sources": [
+        "S8",
+        "S7"
+      ]
+    },
+    {
+      "text": "Authorized domains verified in Google Search Console",
+      "sources": [
+        "S7",
+        "S8"
+      ]
+    },
+    {
+      "text": "An unlisted YouTube demo video for sensitive and restricted scopes",
+      "sources": [
+        "S7",
+        "S9"
+      ]
+    },
+    {
+      "text": "A written justification for every sensitive and restricted scope",
+      "sources": [
+        "S7",
+        "S9"
+      ]
+    },
+    {
+      "text": "For restricted scopes: a privacy policy that meets the Google API Services User Data Policy and its Limited Use rules",
+      "sources": [
+        "S9"
+      ]
+    },
+    {
+      "text": "For restricted scopes: a CASA Letter of Validation, renewed every 12 months",
+      "sources": [
+        "S4",
+        "S9"
+      ]
+    }
   ],
   "gotchas": [
-    { "title": "The 100-user cap never resets", "detail": "An unverified app gets 100 new users in total after the unverified-app screen, over the project's whole lifetime. Burning it during a beta can't be undone.", "severity": "high", "sources": ["S3", "S6"] },
-    { "title": "Refresh tokens die after 7 days in Testing", "detail": "Agents that run in the background stop working weekly until the app is In production, unless you only use name, email and profile scopes.", "severity": "high", "sources": ["S5"] },
-    { "title": "Only 100 refresh tokens per user per client", "detail": "A 101st token silently invalidates the oldest. Agents that reconnect often can log themselves out.", "severity": "medium", "sources": ["S5"] },
-    { "title": "Restricted scopes cost money every year", "detail": "The assessment is yearly, and adding a new restricted scope can trigger a new one. Google does not set the price; the assessor does.", "severity": "high", "sources": ["S4", "S6", "S9"] },
-    { "title": "Changing a verified app can send it back to review", "detail": "Some config changes on a verified app need re-verification before users see them.", "severity": "medium", "sources": ["S1"] },
-    { "title": "Brand verification results go stale in 7 days", "detail": "Publish within 7 days of a passing brand check or run it again.", "severity": "low", "sources": ["S7", "S9"] }
+    {
+      "title": "The 100-user cap never resets",
+      "detail": "An unverified app gets 100 new users in total after the unverified-app screen, over the project's whole lifetime. Burning it during a beta can't be undone.",
+      "severity": "high",
+      "sources": [
+        "S3",
+        "S6"
+      ]
+    },
+    {
+      "title": "Refresh tokens die after 7 days in Testing",
+      "detail": "Agents that run in the background stop working weekly until the app is In production, unless you only use name, email and profile scopes.",
+      "severity": "high",
+      "sources": [
+        "S5"
+      ]
+    },
+    {
+      "title": "Only 100 refresh tokens per user per client",
+      "detail": "A 101st token silently invalidates the oldest. Agents that reconnect often can log themselves out.",
+      "severity": "medium",
+      "sources": [
+        "S5"
+      ]
+    },
+    {
+      "title": "Restricted scopes cost money every year",
+      "detail": "The assessment is yearly, and adding a new restricted scope can trigger a new one. Google does not set the price; the assessor does.",
+      "severity": "high",
+      "sources": [
+        "S4",
+        "S6",
+        "S9"
+      ]
+    },
+    {
+      "title": "Changing a verified app can send it back to review",
+      "detail": "Some config changes on a verified app need re-verification before users see them.",
+      "severity": "medium",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "title": "Brand verification results go stale in 7 days",
+      "detail": "Publish within 7 days of a passing brand check or run it again.",
+      "severity": "low",
+      "sources": [
+        "S7",
+        "S9"
+      ]
+    }
   ],
   "blockers": [
-    { "blocker": "Review status sits at 'under review' for weeks with no email", "what_to_do": "Check every project owner and editor inbox and spam. Forum reports say the Trust and Safety email can lag the status change. Re-read the privacy policy requirements, the step most posts say they got stuck on." },
-    { "blocker": "Google rejects a scope justification", "what_to_do": "Show in the video exactly which feature uses the scope and why a narrower one fails, or drop to a narrower scope." },
-    { "blocker": "You need Gmail data but can't afford CASA yet", "what_to_do": "Ship on sensitive scopes first (e.g. gmail.send instead of reading mail), or keep using a managed app such as Composio's while your own app is reviewed." }
+    {
+      "blocker": "Review status sits at 'under review' for weeks with no email",
+      "what_to_do": "Check every project owner and editor inbox and spam. Forum reports say the Trust and Safety email can lag the status change. Re-read the privacy policy requirements, the step most posts say they got stuck on."
+    },
+    {
+      "blocker": "Google rejects a scope justification",
+      "what_to_do": "Show in the video exactly which feature uses the scope and why a narrower one fails, or drop to a narrower scope."
+    },
+    {
+      "blocker": "You need Gmail data but can't afford CASA yet",
+      "what_to_do": "Ship on sensitive scopes first (e.g. gmail.send instead of reading mail), or keep using a managed app such as Composio's while your own app is reviewed."
+    }
   ],
   "agent_vs_you": {
     "agent": [
@@ -75,29 +274,95 @@
   },
   "composio": {
     "own_app_checks": [
-      { "signal": "Your users should see your app name, not Composio's, on Google's consent screen", "applies": "yes", "note": "Google's consent screen is the one users read most closely. Composio itself suggests your own credentials for providers with consent screens like Google." },
-      { "signal": "You need a scope Composio's Google app doesn't request", "applies": "maybe", "note": "Check the scopes on Composio's managed Gmail, Drive or Calendar app before planning around it." },
-      { "signal": "You'll hit shared rate limits", "applies": "maybe", "note": "Some Google quotas are per OAuth client, so your own app gets its own." },
-      { "signal": "There's no managed app for the toolkit you need", "applies": "no", "note": "Composio's catalog marks this per toolkit." }
+      {
+        "signal": "Your users should see your app name, not Composio's, on Google's consent screen",
+        "applies": "yes",
+        "note": "Google's consent screen is the one users read most closely. Composio itself suggests your own credentials for providers with consent screens like Google."
+      },
+      {
+        "signal": "You need a scope Composio's Google app doesn't request",
+        "applies": "maybe",
+        "note": "Check the scopes on Composio's managed Gmail, Drive or Calendar app before planning around it."
+      },
+      {
+        "signal": "You'll hit shared rate limits",
+        "applies": "maybe",
+        "note": "Some Google quotas are per OAuth client, so your own app gets its own."
+      },
+      {
+        "signal": "There's no managed app for the toolkit you need",
+        "applies": "no",
+        "note": "Composio's catalog marks this per toolkit."
+      }
     ],
     "switching": [
       "Start your own app's review early: Composio's shared app can carry your users while Google reviews yours.",
       "Add https://backend.composio.dev/api/v3/toolkits/auth/callback as a redirect URI and paste the client ID and secret into a custom auth config.",
       "Every user reconnects once after the switch, so switch before your user count grows."
     ],
-    "sources": ["S0"]
+    "sources": [
+      "S0"
+    ]
   },
   "community": [
-    { "id": "C1", "kind": "forum", "title": "OAuth verification gmail.send under review since early September 2026", "url": "https://discuss.google.dev/t/oauth-verification-gmail-send-under-review-since-early-september-2026-no-trust-safety-email-received-and-a-question-about-adding-a-scope/409025", "date": "2026-10-28", "summary": "A sensitive-scope review sat for about 2.5 months with no email from Trust and Safety; another developer reports the same.", "informs": "approval-time" },
-    { "id": "C2", "kind": "forum", "title": "OAuth verification stuck 'under review' 50+ days at privacy policy requirements", "url": "https://discuss.google.dev/t/oauth-verification-stuck-under-review-50-days-privacy-policy-requirements-no-trust-safety-email-received/378730", "date": "2026-07-07", "summary": "Calendar scope review stuck 50+ days; a later Google Ads review stuck about 3 months at the same step.", "informs": "approval-time" },
-    { "id": "C3", "kind": "forum", "title": "CASA assessment required, but instruction email not received", "url": "https://discuss.google.dev/t/casa-assessment-required-but-instruction-email-not-received/266520", "date": "2025-09-19", "summary": "The console said CASA was due before the email arrived; one developer describes a week to the first email, then about two more weeks of back-and-forth before the CASA email.", "informs": "approval-time" },
-    { "id": "C4", "kind": "forum", "title": "Google CASA Tier 2 certification", "url": "https://forum.bubble.io/t/google-casa-tier-2-certification/332147", "date": "2024-07-23", "summary": "A builder quotes about 500 USD for the assessment and Google's email says it can take up to 6 weeks. Older post, prices may have moved.", "informs": "approval-time" },
-    { "id": "C5", "kind": "forum", "title": "Refresh token expire in 7 days", "url": "https://groups.google.com/g/adwords-api/c/Z_kihrf6VCE", "date": "2025-01-30", "summary": "Tokens expiring weekly was the Testing status; moving to In production fixed it.", "informs": "gotcha" }
+    {
+      "id": "C1",
+      "kind": "forum",
+      "title": "OAuth verification gmail.send under review since early September 2026",
+      "url": "https://discuss.google.dev/t/oauth-verification-gmail-send-under-review-since-early-september-2026-no-trust-safety-email-received-and-a-question-about-adding-a-scope/409025",
+      "date": "2026-10-28",
+      "summary": "A sensitive-scope review sat for about 2.5 months with no email from Trust and Safety; another developer reports the same.",
+      "informs": "approval-time"
+    },
+    {
+      "id": "C2",
+      "kind": "forum",
+      "title": "OAuth verification stuck 'under review' 50+ days at privacy policy requirements",
+      "url": "https://discuss.google.dev/t/oauth-verification-stuck-under-review-50-days-privacy-policy-requirements-no-trust-safety-email-received/378730",
+      "date": "2026-07-07",
+      "summary": "Calendar scope review stuck 50+ days; a later Google Ads review stuck about 3 months at the same step.",
+      "informs": "approval-time"
+    },
+    {
+      "id": "C3",
+      "kind": "forum",
+      "title": "CASA assessment required, but instruction email not received",
+      "url": "https://discuss.google.dev/t/casa-assessment-required-but-instruction-email-not-received/266520",
+      "date": "2025-09-19",
+      "summary": "The console said CASA was due before the email arrived; one developer describes a week to the first email, then about two more weeks of back-and-forth before the CASA email.",
+      "informs": "approval-time"
+    },
+    {
+      "id": "C4",
+      "kind": "forum",
+      "title": "Google CASA Tier 2 certification",
+      "url": "https://forum.bubble.io/t/google-casa-tier-2-certification/332147",
+      "date": "2024-07-23",
+      "summary": "A builder quotes about 500 USD for the assessment and Google's email says it can take up to 6 weeks. Older post, prices may have moved.",
+      "informs": "approval-time"
+    },
+    {
+      "id": "C5",
+      "kind": "forum",
+      "title": "Refresh token expire in 7 days",
+      "url": "https://groups.google.com/g/adwords-api/c/Z_kihrf6VCE",
+      "date": "2025-01-30",
+      "summary": "Tokens expiring weekly was the Testing status; moving to In production fixed it.",
+      "informs": "gotcha"
+    }
   ],
   "evidence": {
     "tested": [
-      { "what": "OIDC discovery document", "url": "https://accounts.google.com/.well-known/openid-configuration", "result": "live, lists https://accounts.google.com/o/oauth2/v2/auth and https://oauth2.googleapis.com/token" },
-      { "what": "Authorize endpoint without parameters", "url": "https://accounts.google.com/o/oauth2/v2/auth", "result": "live (HTTP 302 to Google's OAuth error page: 'Required parameter is missing: response_type')" }
+      {
+        "what": "OIDC discovery document",
+        "url": "https://accounts.google.com/.well-known/openid-configuration",
+        "result": "live, lists https://accounts.google.com/o/oauth2/v2/auth and https://oauth2.googleapis.com/token"
+      },
+      {
+        "what": "Authorize endpoint without parameters",
+        "url": "https://accounts.google.com/o/oauth2/v2/auth",
+        "result": "live (HTTP 302 to Google's OAuth error page: 'Required parameter is missing: response_type')"
+      }
     ],
     "corrected": [
       "Google's verification page doesn't name the security assessment's price; Google says it charges nothing and the assessor sets the fee. The often-quoted ~$500 comes from a 2024 forum post, so it's shown as a developer report, not a fact.",
@@ -110,15 +375,75 @@
     ]
   },
   "sources": [
-    { "id": "S0", "title": "Composio docs: When to use your own developer credentials", "url": "https://docs.composio.dev/docs/custom-app-vs-managed-app", "kind": "composio", "accessed": "2026-12-05" },
-    { "id": "S1", "title": "Google Cloud Help: When is verification needed", "url": "https://support.google.com/cloud/answer/13463073", "kind": "official", "accessed": "2026-12-05" },
-    { "id": "S2", "title": "Google Cloud Help: Submitting your app for verification", "url": "https://support.google.com/cloud/answer/13461325", "kind": "official", "accessed": "2026-12-05" },
-    { "id": "S3", "title": "Google Cloud Help: Unverified apps", "url": "https://support.google.com/cloud/answer/7454865", "kind": "official", "accessed": "2026-12-05" },
-    { "id": "S4", "title": "Google Cloud Help: Security assessment", "url": "https://support.google.com/cloud/answer/13465431", "kind": "official", "accessed": "2026-12-05" },
-    { "id": "S5", "title": "Using OAuth 2.0 to Access Google APIs", "url": "https://developers.google.com/identity/protocols/oauth2", "kind": "official", "accessed": "2026-12-05" },
-    { "id": "S6", "title": "Google Cloud Help: OAuth verification FAQ", "url": "https://support.google.com/cloud/answer/13463817", "kind": "official", "accessed": "2026-12-05" },
-    { "id": "S7", "title": "Sensitive scope verification", "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification", "kind": "official", "accessed": "2026-12-05" },
-    { "id": "S8", "title": "Submit for brand verification", "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification", "kind": "official", "accessed": "2026-12-05" },
-    { "id": "S9", "title": "Restricted scope verification", "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification", "kind": "official", "accessed": "2026-12-05" }
+    {
+      "id": "S0",
+      "title": "Composio docs: When to use your own developer credentials",
+      "url": "https://docs.composio.dev/docs/custom-app-vs-managed-app",
+      "kind": "composio",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S1",
+      "title": "Google Cloud Help: When is verification needed",
+      "url": "https://support.google.com/cloud/answer/13463073",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S2",
+      "title": "Google Cloud Help: Submitting your app for verification",
+      "url": "https://support.google.com/cloud/answer/13461325",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S3",
+      "title": "Google Cloud Help: Unverified apps",
+      "url": "https://support.google.com/cloud/answer/7454865",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S4",
+      "title": "Google Cloud Help: Security assessment",
+      "url": "https://support.google.com/cloud/answer/13465431",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S5",
+      "title": "Using OAuth 2.0 to Access Google APIs",
+      "url": "https://developers.google.com/identity/protocols/oauth2",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S6",
+      "title": "Google Cloud Help: OAuth verification FAQ",
+      "url": "https://support.google.com/cloud/answer/13463817",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S7",
+      "title": "Sensitive scope verification",
+      "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S8",
+      "title": "Submit for brand verification",
+      "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S9",
+      "title": "Restricted scope verification",
+      "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    }
   ]
 }

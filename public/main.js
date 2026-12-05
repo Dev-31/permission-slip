@@ -2,6 +2,8 @@
 // and the guide view. Everything the agent wrote is escaped before it's shown, and only
 // https links are rendered.
 
+import { diffGuides } from './diff.js';
+
 const $app = document.getElementById('app');
 const STAGES = [
   ['plan', 'Figure out the app'],
@@ -23,6 +25,26 @@ const enc = encodeURIComponent;
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 // "3,120 tokens in · 1,840 out · 2 model calls (of a 40,000 budget)"
 const tokenLine = (u) => `${fmt(u.input)} tokens in · ${fmt(u.output)} out · ${fmt(u.calls)} model call${u.calls === 1 ? '' : 's'}${u.budget ? ` (budget ${fmt(u.budget)})` : ''}`;
+
+// Guides you opened are kept in this browser, so you can come back weeks later, see the version you
+// read and recheck it (agent guides on the server are only kept for a while).
+const KEEP = 30;
+const local = {
+  get(slug) { try { return JSON.parse(localStorage.getItem(`guide:${slug}`)); } catch { return null; } },
+  put(g) {
+    try {
+      localStorage.setItem(`guide:${g.slug}`, JSON.stringify(g));
+      const order = [g.slug, ...JSON.parse(localStorage.getItem('guides') || '[]').filter((x) => x !== g.slug)];
+      for (const old of order.slice(KEEP)) localStorage.removeItem(`guide:${old}`);
+      localStorage.setItem('guides', JSON.stringify(order.slice(0, KEEP)));
+    } catch { /* storage full or off */ }
+  },
+  all() { try { return JSON.parse(localStorage.getItem('guides') || '[]').map((s) => local.get(s)).filter(Boolean); } catch { return []; } },
+};
+const daysAgo = (d) => {
+  const n = Math.floor((Date.now() - Date.parse(d)) / 864e5);
+  return Number.isNaN(n) ? '' : n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`;
+};
 
 function toast(msg) {
   const t = document.createElement('div');
@@ -176,7 +198,15 @@ async function showHome(runApp, fresh = false) {
   if (data.llm?.provider === 'mock') {
     document.getElementById('mode').innerHTML = `<span class="mode-note">Demo mode: no AI model key is set (search needs none), so new guides are placeholders. The curated guides below are real.</span>`;
   }
-  document.getElementById('cards').innerHTML = data.guides.length ? data.guides.map(cardHtml).join('') : '<p>No guides yet.</p>';
+  const onServer = new Set(data.guides.map((g) => g.slug));
+  const mine = local.all().filter((g) => !onServer.has(g.slug)).map((g) => ({
+    slug: g.slug, app: g.app, category: g.category, kind: g.kind, demo: !!g.meta?.demo, checked_on: g.checked_on,
+    difficulty: g.summary?.difficulty, difficulty_label: g.summary?.difficulty_label, one_liner: g.summary?.one_liner,
+    time_to_production: g.summary?.time_to_production, approval: g.summary?.approval?.needed, community: (g.community || []).length,
+    auth: g.auth, site_warning: g.site_warning,
+  }));
+  const all = [...data.guides, ...mine];
+  document.getElementById('cards').innerHTML = all.length ? all.map(cardHtml).join('') : '<p>No guides yet.</p>';
   roughen();
 
   if (runApp) {
@@ -190,8 +220,9 @@ function cardHtml(g) {
   const approval = { yes: 'review needed', no: 'no review', depends: 'review depends on scopes' }[g.approval] || 'review unknown';
   return `<a class="card" data-rough data-link href="/g/${enc(g.slug)}">
     <h3>${esc(g.app)}</h3>
-    <div class="cat">${esc(g.category || '')} · checked ${esc(g.checked_on || '?')}</div>
+    <div class="cat">${esc(g.category || '')} · checked ${esc(g.checked_on || '?')}${g.auth && AUTH[g.auth] ? ` · ${esc(AUTH[g.auth][0])}` : ''}</div>
     <p>${esc(g.one_liner || '')}</p>
+    ${g.site_warning ? '<div class="small warn-line">⚠ sources may be about a related product</div>' : ''}
     <div class="row"><span class="meter" data-meter="${Number(g.difficulty) || 0}" data-label="${esc(g.difficulty_label || '')}"></span><span class="pill ${esc(g.approval || '')}">${approval}</span></div>
     <div class="row" style="margin-top:10px"><span>${esc(g.time_to_production || '')}</span>${kind}</div>
     <div class="row small muted" style="margin-top:6px">${g.community} developer post${g.community === 1 ? '' : 's'} linked</div>
@@ -238,7 +269,10 @@ function runAgent(app, fresh = false) {
       render();
     } else if (e.type === 'done') {
       es.close();
-      if (e.guide) { try { sessionStorage.setItem(`guide:${e.slug}`, JSON.stringify(e.guide)); } catch { /* storage full or off */ } }
+      if (e.guide) {
+        try { sessionStorage.setItem(`guide:${e.slug}`, JSON.stringify(e.guide)); } catch { /* storage full or off */ }
+        if (e.guide.kind === 'live' && !e.guide.meta?.demo) local.put(e.guide);
+      }
       go(`/g/${enc(e.slug)}`);
     } else if (e.type === 'error') {
       es.close();
@@ -253,25 +287,109 @@ function runAgent(app, fresh = false) {
 }
 
 // ---------- guide ----------
-async function showGuide(slug) {
+async function showGuide(slug, given = null, diff = null) {
+  if (given) return renderGuide(given, diff);
   $app.innerHTML = '<div class="loading">Opening the guide…</div>';
-  const res = await fetch(`/api/guides/${enc(slug)}`);
-  // A guide made moments ago may live on another server instance; fall back to the copy the run sent.
-  const kept = !res.ok && sessionStorage.getItem(`guide:${slug}`);
-  if (!res.ok && !kept) {
-    $app.innerHTML = `<a class="back" href="/" data-link>← Library</a><h1>No guide for “${esc(slug)}” yet</h1><p><a class="btn" data-rough data-link href="/research?app=${enc(slug)}">Research it now</a></p>`;
+  const res = await fetch(`/api/guides/${enc(slug)}`).catch(() => ({ ok: false }));
+  const fromServer = res.ok ? await res.json().catch(() => null) : null;
+  // Agent guides live on one server instance for a while only, so the page that just made a guide,
+  // or a visit weeks later, can land where it isn't. Use the newest copy we have: the server's, the
+  // one the run sent to this tab, or the one kept in this browser.
+  const copies = [fromServer, JSON.parse(sessionStorage.getItem(`guide:${slug}`) || 'null'), local.get(slug)].filter(Boolean);
+  const g = copies.sort((a, b) => stamp(b) - stamp(a))[0];
+  if (!g) {
+    $app.innerHTML = `<a class="back" href="/" data-link>← Library</a><h1>No guide for “${esc(slug)}” here</h1><p class="muted">Agent guides are kept for a while on the server and in the browser that made or opened them. This one isn't in either, so research it again.</p><p><a class="btn" data-rough data-link href="/research?app=${enc(slug)}">Research it now</a></p>`;
     return roughen();
   }
-  const g = kept ? JSON.parse(kept) : await res.json();
+  renderGuide(g);
+}
+
+const stamp = (g) => Date.parse(g.rechecked_at || g.generated_at || g.checked_on || 0) || 0;
+
+function renderGuide(g, diff = null) {
   document.title = `${g.app} OAuth app guide · Permission Slip`;
-  $app.innerHTML = guideHtml(g);
+  if ((g.kind === 'live' && !g.meta?.demo) || g.recheck) local.put(g);
+  $app.innerHTML = guideHtml(g, diff);
   roughen();
+  document.getElementById('recheck')?.addEventListener('click', () => runRecheck(g));
   document.getElementById('copy')?.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(location.href); toast('Link copied'); } catch { toast(location.href); }
   });
 }
 
-function guideHtml(g) {
+// Recheck: send the guide being shown; the server reloads its sources and only spends tokens on
+// pages that changed. The reply streams as Server-Sent Events over a POST.
+async function runRecheck(g) {
+  const box = document.getElementById('recheck-run');
+  const steps = [];
+  let usage = null;
+  const render = (err) => {
+    box.innerHTML = `<div class="run" data-rough><h3>Rechecking ${esc(g.app)}</h3><ul>${steps.map((l) => `<li class="${l.warn ? 'warn' : ''}">${esc(l.msg)}</li>`).join('')}</ul>${usage ? `<div class="tokens">${tokenLine(usage)}</div>` : ''}${err ? `<div class="err">${esc(err)}</div>` : ''}</div>`;
+    roughen(box);
+  };
+  document.getElementById('recheck').disabled = true;
+  steps.push({ msg: 'Reloading the pages this guide cites…' });
+  render();
+  try {
+    const res = await fetch('/api/recheck', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug: g.slug, guide: g }) });
+    if (!res.ok || !res.body) {
+      const j = await res.json().catch(() => ({}));
+      return render(j.error || `The recheck failed (HTTP ${res.status}).`);
+    }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        if (!chunk.startsWith('data: ')) continue;
+        const e = JSON.parse(chunk.slice(6));
+        if (e.type === 'step') { steps.push(e); render(); }
+        else if (e.type === 'usage') { usage = e.usage; render(); }
+        else if (e.type === 'error') return render(e.msg);
+        else if (e.type === 'done') {
+          local.put(e.guide);
+          try { sessionStorage.setItem(`guide:${e.slug}`, JSON.stringify(e.guide)); } catch { /* ignore */ }
+          return renderGuide(e.guide, diffGuides(g, e.guide));
+        }
+      }
+    }
+    render('Lost the connection during the recheck.');
+  } catch {
+    render('Lost the connection during the recheck.');
+  } finally {
+    const b = document.getElementById('recheck');
+    if (b) b.disabled = false;
+  }
+}
+
+function diffHtml(d, r = {}) {
+  const total = d.added.length + d.changed.length + d.removed.length;
+  const since = d.since ? ` since ${esc(d.since)}` : '';
+  const cost = r.usage ? (r.usage.calls ? `${fmt(r.usage.calls)} model call${r.usage.calls === 1 ? '' : 's'}, ${fmt(r.usage.input + r.usage.output)} tokens` : 'no model calls') : '';
+  const pages = r.pages != null ? `${r.pages} page${r.pages === 1 ? '' : 's'} reloaded: ${r.unchanged} unchanged, ${r.changed?.length || 0} changed${r.failed?.length ? `, ${r.failed.length} didn't load` : ''}. ${cost}.` : '';
+  const foot = `${r.note ? `<div class="small">${esc(r.note)}</div>` : ''}${pages ? `<div class="small muted">${esc(pages)}</div>` : ''}`;
+  if (!total) return `<div class="diff" data-rough><b>Rechecked just now. Nothing changed${since}.</b>${foot}</div>`;
+  const li = (x, cls) => `<li class="${cls}"><span class="what">${esc(x.what)}</span> ${x.url ? `<a href="${safeUrl(x.url)}" target="_blank" rel="noopener">${esc(x.text)}</a>` : esc(x.text)}</li>`;
+  return `<div class="diff" data-rough>
+    <b>Rechecked just now: ${total} change${total === 1 ? '' : 's'}${since}.</b>${foot}
+    <ul class="plain">
+      ${d.changed.map((x) => `<li class="chg"><span class="what">${esc(x.what)}</span> <s>${esc(x.before)}</s> → ${esc(x.after)}</li>`).join('')}
+      ${d.added.map((x) => li(x, 'add')).join('')}
+      ${d.removed.map((x) => li(x, 'del')).join('')}
+    </ul>
+  </div>`;
+}
+
+const AUTH = { oauth: ['OAuth app', 'Users connect through an OAuth consent screen; you register an app.'], api_key: ['API key', 'Access is a key you create; no OAuth app or review.'], none: ['No auth', 'Public access, nothing to register.'], mixed: ['OAuth + API key', 'Both exist; pick by use case.'] };
+const authPill = (a) => (AUTH[a] ? `<span class="pill auth ${esc(a)}" title="${esc(AUTH[a][1])}">access: ${esc(AUTH[a][0])}</span>` : '');
+
+function guideHtml(g, diff = null) {
   const s = g.summary || {};
   const a = s.approval || {};
   const src = Object.fromEntries((g.sources || []).map((x) => [x.id, x]));
@@ -290,14 +408,19 @@ function guideHtml(g) {
   <div class="g-head">
     <div>
       <h1 data-underline>${esc(g.app)}</h1>
-      <div class="tags">${kind}<span class="pill">${esc(g.category || '')}</span><span class="pill">checked ${esc(g.checked_on || '?')}</span>${g.meta?.llm && !g.meta.demo ? `<span class="pill">${esc(g.meta.llm.model)} · ${esc(g.meta.seconds)}s</span>` : ''}${g.meta?.usage && !g.meta.demo ? `<span class="pill" title="${esc(tokenLine(g.meta.usage))}">${fmt(g.meta.usage.input + g.meta.usage.output)} tokens</span>` : ''}</div>
+      <div class="tags">${kind}<span class="pill">${esc(g.category || '')}</span><span class="pill">checked ${esc(g.checked_on || '?')}</span>${authPill(g.auth)}${g.recheck?.rewritten && g.kind === 'curated' ? '<span class="pill live">updated by recheck</span>' : ''}${g.meta?.llm && !g.meta.demo ? `<span class="pill">${esc(g.meta.llm.model)} · ${esc(g.meta.seconds)}s</span>` : ''}${g.meta?.usage && !g.meta.demo ? `<span class="pill" title="${esc(tokenLine(g.meta.usage))}">${fmt(g.meta.usage.input + g.meta.usage.output)} tokens</span>` : ''}</div>
     </div>
     <div class="g-actions">
       <button class="btn small alt" data-rough id="copy">Copy link</button>
       <a class="btn small alt" data-rough href="/api/guides/${enc(g.slug)}.md">Download Markdown</a>
-      ${g.kind === 'live' ? `<a class="btn small" data-rough data-link href="/research?app=${enc(g.app)}&fresh=1">Research again</a>` : ''}
+      ${g.meta?.demo ? '' : `<button class="btn small" data-rough id="recheck" title="Reload this guide's sources and update only what changed">Recheck</button>`}
+      ${g.kind === 'live' && !g.meta?.demo ? `<a class="btn small alt" data-rough data-link href="/research?app=${enc(g.app)}&fresh=1" title="New search, new developer posts, new guide">Research from scratch</a>` : ''}
     </div>
   </div>
+  ${diff ? '' : `<div class="muted small">Last checked ${esc(daysAgo(g.rechecked_at || g.generated_at || g.checked_on) || g.checked_on || '?')}. Recheck reloads the pages this guide cites and only asks the AI about pages that changed.</div>`}
+  <div id="recheck-run"></div>
+  ${diff ? diffHtml(diff, g.recheck) : ''}
+  ${g.site_warning ? `<div class="site-warning" data-rough><b>Check the sources.</b> ${esc(g.site_warning)}</div>` : ''}
   ${g.meta?.demo ? '<div class="demo-banner" data-rough>Demo mode: no AI model key was set, so this is placeholder data that shows how the pipeline and checks work. It is not research.</div>' : ''}
   <p class="oneliner">${esc(s.one_liner)}</p>
 
@@ -319,7 +442,7 @@ function guideHtml(g) {
 
   ${g.gotchas?.length ? `<h2 data-underline>Gotchas</h2><div class="gotchas">${g.gotchas.map((x) => `<div class="gotcha ${esc(x.severity)}" data-rough><span class="sev">${esc(x.severity)}</span><b>${esc(x.title)}</b>${esc(x.detail)}<div class="step-meta">${chips(x.sources)}${ev(x)}</div></div>`).join('')}</div>` : ''}
 
-  ${g.blockers?.length ? `<h2 data-underline>When you're stuck</h2><dl class="stuck" data-rough>${g.blockers.map((b) => `<dt>${esc(b.blocker)}</dt><dd>${esc(b.what_to_do)}</dd>`).join('')}</dl>` : ''}
+  ${g.blockers?.length ? `<h2 data-underline>When you're stuck</h2><dl class="stuck" data-rough>${g.blockers.map((b) => `<dt>${esc(b.blocker)}</dt><dd>${esc(b.what_to_do)} ${chips(b.sources)} ${ev(b)}</dd>`).join('')}</dl>` : ''}
 
   ${g.agent_vs_you ? `<h2 data-underline="#8b5cf6">What an agent can do, and where you take over</h2><div class="two">
     <div class="col" data-rough><h3>An agent can</h3><ul class="plain">${(g.agent_vs_you.agent || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>

@@ -206,3 +206,17 @@ ul.plain li { margin: 6px 0; }
 }
 
 .run .tokens { margin-top: 10px; font-size: .9rem; color: var(--muted, #666); }
+.diff { padding: 14px 18px; margin: 14px 0; background: #fff7d6; }
+.diff ul { margin: 8px 0 0; }
+.diff li { margin: 4px 0; }
+.diff .what { font-weight: 700; margin-right: 4px; }
+.diff .what::after { content: ':'; }
+.diff .add .what { color: #22a06b; }
+.diff .del .what { color: #e5484d; }
+.diff .del { text-decoration: line-through; text-decoration-color: #e5484d; }
+.diff .chg .what { color: #b45309; }
+.diff s { color: #777; }
+.site-warning { padding: 12px 16px; margin: 12px 0; background: #ffe1e1; }
+.warn-line { color: #b42318; margin: 4px 0; }
+.pill.auth { background: #eef6ff; }
+.pill.auth.api_key { background: #e7f7ee; }

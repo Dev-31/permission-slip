@@ -6,6 +6,7 @@
 //   GET /api/guides/:slug     one guide as JSON
 //   GET /api/guides/:slug.md  one guide as Markdown
 //   GET /api/generate?app=…   runs the live agent, streams progress as Server-Sent Events
+//   POST /api/recheck         brings one guide up to date (only changed pages reach the model), SSE
 //   GET /api/health           provider info
 
 import http from 'node:http';
@@ -13,7 +14,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generateGuide, slugify } from './lib/agent.js';
+import { recheckGuide } from './lib/recheck.js';
 import { verifyGuide } from './lib/verify.js';
+import { validateGuide } from './lib/validate.js';
 import { llmInfo } from './lib/llm.js';
 import { searchInfo } from './lib/search.js';
 import { toMarkdown } from './lib/markdown.js';
@@ -69,6 +72,7 @@ export async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
   try {
+    if (p === '/api/recheck' && req.method === 'POST') return recheck(req, res);
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
 
     if (p === '/api/health') return json(res, { ok: true, llm: llmInfo(), search: searchInfo() });
@@ -116,23 +120,12 @@ async function generate(url, req, res) {
   if (existing && url.searchParams.get('fresh') !== '1') {
     const age = Date.now() - Date.parse(existing.generated_at || existing.checked_on || 0);
     if (existing.kind === 'curated' || age < 7 * 864e5) {
-      emit({ type: 'done', slug: existing.slug, cached: true });
+      // Send the guide itself: the page's next request may reach a server instance that never saw it.
+      emit({ type: 'done', slug: existing.slug, cached: true, guide: existing });
       return res.end();
     }
   }
-  if (liveRuns >= MAX_LIVE_RUNS) {
-    emit({ type: 'error', msg: 'The agent is busy with other apps right now. Try again in a minute.' });
-    return res.end();
-  }
-  const who = clientId(req);
-  const recent = (runLog.get(who) || []).filter((t) => Date.now() - t < 3600e3);
-  if (recent.length >= RUNS_PER_HOUR) {
-    emit({ type: 'error', msg: `You've run ${RUNS_PER_HOUR} live researches in the last hour. Try again later, or open a guide from the library.` });
-    return res.end();
-  }
-  runLog.set(who, [...recent, Date.now()]);
-  if (runLog.size > 10_000) runLog.clear();
-  liveRuns++;
+  if (!allowRun(req, emit)) return res.end();
   let closed = false;
   req.on('close', () => { closed = true; });
   const ping = setInterval(() => !closed && res.write(': ping\n\n'), 15_000);
@@ -152,6 +145,78 @@ async function generate(url, req, res) {
     liveRuns--;
     res.end();
   }
+}
+
+// Live runs and rechecks share one limit: a few at a time overall, RUNS_PER_HOUR per client.
+function allowRun(req, emit) {
+  if (liveRuns >= MAX_LIVE_RUNS) {
+    emit({ type: 'error', msg: 'The agent is busy with other apps right now. Try again in a minute.' });
+    return false;
+  }
+  const who = clientId(req);
+  const recent = (runLog.get(who) || []).filter((t) => Date.now() - t < 3600e3);
+  if (recent.length >= RUNS_PER_HOUR) {
+    emit({ type: 'error', msg: `You've run ${RUNS_PER_HOUR} live researches or rechecks in the last hour. Try again later, or open a guide from the library.` });
+    return false;
+  }
+  runLog.set(who, [...recent, Date.now()]);
+  if (runLog.size > 10_000) runLog.clear();
+  liveRuns++;
+  return true;
+}
+
+// The page sends the guide it is showing, because this server instance may not hold it (serverless
+// instances don't share storage). A guide this server holds is used as is. A guide from the browser
+// is only accepted in the guide shape, its result goes back to that browser alone, and it is never
+// saved here, so nobody can plant a guide for other visitors.
+async function recheck(req, res) {
+  let body;
+  try {
+    body = JSON.parse(await readBody(req, 512 * 1024));
+  } catch (e) {
+    return json(res, { error: e.message === 'too large' ? 'That guide is too large to recheck.' : 'Send the guide as JSON.' }, 400);
+  }
+  const slug = String(body?.slug || '').slice(0, 60);
+  const held = guides.get(slug);
+  const sent = body?.guide;
+  const fromServer = held && (!sent || sent.generated_at === held.generated_at || held.kind === 'curated');
+  const prev = fromServer ? held : sent;
+  if (!prev || validateGuide(prev).length || !Array.isArray(prev.sources)) return json(res, { error: 'Open the guide again, then recheck.' }, 400);
+
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+  const emit = (e) => { if (!res.writableEnded && !res.destroyed) res.write(`data: ${JSON.stringify(e)}\n\n`); };
+  if (!allowRun(req, emit)) return res.end();
+  const ping = setInterval(() => !res.writableEnded && res.write(': ping\n\n'), 15_000);
+  try {
+    const guide = await recheckGuide({ ...prev, slug: slugify(prev.slug || prev.app || 'app'), kind: prev.kind === 'curated' ? 'curated' : 'live' }, emit);
+    // Keep the update here only when it started from this server's own agent guide.
+    if (fromServer && held.kind === 'live') {
+      fs.writeFileSync(path.join(GEN_DIR, `${guide.slug}.json`), JSON.stringify(guide, null, 2));
+      guides.set(guide.slug, guide);
+    }
+    emit({ type: 'done', slug: guide.slug, guide });
+  } catch (e) {
+    console.error(e, e.detail || '');
+    emit({ type: 'error', msg: `The recheck stopped: ${publicMessage(e)}` });
+  } finally {
+    clearInterval(ping);
+    liveRuns--;
+    res.end();
+  }
+}
+
+function readBody(req, max) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > max) { reject(new Error('too large')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
 }
 
 // Who is asking, for the per-client run limit. Behind a proxy, set TRUST_PROXY=1 to use X-Forwarded-For.
@@ -191,6 +256,8 @@ function card(g) {
     time_to_production: s.time_to_production,
     approval: s.approval?.needed,
     community: (g.community || []).length,
+    auth: g.auth,
+    site_warning: g.site_warning || null,
   };
 }
 

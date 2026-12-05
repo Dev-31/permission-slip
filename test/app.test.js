@@ -52,6 +52,9 @@ test('HTTP API: list, guide, markdown, live stream', async () => {
     assert.match(md, /## What developers say/);
     const sse = await (await fetch(`${base}/api/generate?app=Widgetco`)).text();
     assert.match(sse, /"type":"done","slug":"widgetco"/);
+    // A cached answer carries the guide too, so the page can show it from any server instance.
+    const again = await (await fetch(`${base}/api/generate?app=Widgetco`)).text();
+    assert.match(again, /"cached":true,"guide":\{/);
     assert.equal((await fetch(`${base}/api/guides/widgetco`)).status, 200);
     for (const p of ['/', '/g/google', '/research?app=x']) assert.match(await (await fetch(base + p)).text(), /Permission Slip/);
     assert.equal((await fetch(`${base}/..%2Fpackage.json`)).status, 404);
@@ -68,8 +71,18 @@ test('HTTP API: list, guide, markdown, live stream', async () => {
 
     // Per-client run limit (RUNS_PER_HOUR=3): Widgetco and Foo Bar used 2. Cached guides don't count.
     assert.match(await (await fetch(`${base}/api/generate?app=Widgetco`)).text(), /"cached":true/);
-    assert.match(await (await fetch(`${base}/api/generate?app=Thirdco`)).text(), /"type":"done"/);
-    assert.match(await (await fetch(`${base}/api/generate?app=Fourthco`)).text(), /live researches in the last hour/);
+
+    // Recheck: a guide sent by the browser is rechecked for that browser only, never stored here.
+    const planted = { slug: 'planted', app: 'Planted', kind: 'live', generated_at: '2026-01-01T00:00:00Z', summary: { one_liner: 'x', difficulty: 1, start_here: 'x', approval: { needed: 'no' } }, steps: [{ title: 'Do it', who: 'you', sources: ['S1'] }], sources: [{ id: 'S1', url: 'https://planted.invalid/docs', kind: 'official', title: 'x' }] };
+    const re = await (await fetch(`${base}/api/recheck`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug: 'planted', guide: planted }) })).text();
+    assert.match(re, /"type":"done","slug":"planted"/);
+    assert.match(re, /"failed":\["S1"\]/);
+    assert.equal((await fetch(`${base}/api/guides/planted`)).status, 404, 'not stored on the server');
+    assert.equal((await fetch(`${base}/api/recheck`, { method: 'POST', body: 'not json' })).status, 400);
+    assert.equal((await fetch(`${base}/api/recheck`, { method: 'POST', body: JSON.stringify({ guide: { nope: 1 } }) })).status, 400);
+
+    // Rechecks count toward the same hourly limit (3): Widgetco, Foo Bar and the recheck used it up.
+    assert.match(await (await fetch(`${base}/api/generate?app=Thirdco`)).text(), /in the last hour/);
   } finally {
     server.close();
   }

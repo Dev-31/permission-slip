@@ -38,7 +38,9 @@ plan → read official docs → probe endpoints → what developers say → writ
 - **Write** (LLM): a guide in a fixed schema (`lib/schema.js`), citing source ids on every step, requirement and gotcha.
 - **Verify** (code, not the model): drops sources and posts the agent never opened or found; removes unknown source ids; marks uncited claims unverified; and if a claim states a number, that number must appear in the cited page or the claim is flagged "check this".
 
-Progress streams to the page over Server-Sent Events. Guides are saved and get a shareable link (`/g/<app>`) and a Markdown download.
+Progress streams to the page over Server-Sent Events. Guides are saved and get a shareable link (`/g/<app>`) and a Markdown download. Each guide shows how third-party apps get in (OAuth app, API key or none), and warns when none of its official sources is on the product's own site.
+
+**Recheck** brings a guide up to date cheaply. Each guide stores a fingerprint of every page it read. Recheck reloads those pages (no search) and stops with zero model calls if none changed. Otherwise the small model compares only the changed pages with the claims that cite them, and the main model rewrites only the claims it flags. The code checker then runs again, and the page shows what changed since the last check. The browser keeps the guides you opened, so you can come back weeks later and recheck the version you read.
 
 Every guide answers the four questions in the brief: how hard, how long (including the review wait, with its basis and confidence), what can block you and how to get unstuck, and what an agent can do versus where you take over.
 
@@ -81,8 +83,11 @@ Every guide answers the four questions in the brief: how hard, how long (includi
 - X search through Agent Reach reuses a browser login on the machine running it, so it's off by default and not for a hosted deploy.
 - Approval times for most providers are developer reports, not commitments; guides say which.
 - No accounts, no queue, no cache beyond 7 days per app; two live runs at a time.
+- On Vercel, agent guides live in one server instance's temporary storage, so they're also kept in the browser that made or opened them. A shared store would fix this; see `future-plan.md`.
 
 ## Ideas I'd build next
+
+More in `future-plan.md`.
 
 1. **Crowdsourced approval tracker.** Let developers log "submitted / approved" dates per provider and scope tier, so wait estimates come from real data instead of forum anecdotes.
 2. **Rejection pre-check.** Paste your homepage, privacy policy and scope list; the agent checks them against the provider's review rules before you submit.

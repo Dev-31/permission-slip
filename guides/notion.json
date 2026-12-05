@@ -2,6 +2,7 @@
   "slug": "notion",
   "app": "Notion",
   "category": "Productivity",
+  "auth": "oauth",
   "homepage": "https://app.notion.com/developers/connections",
   "kind": "curated",
   "checked_on": "2026-12-05",
@@ -21,35 +22,164 @@
     "start_here": "Open the Notion Developer portal, go to Developer connections, and choose New connection with Authentication method set to OAuth."
   },
   "paths": [
-    { "name": "Public connection, unlisted", "when": "Your agent's users connect through your own product (most Composio setups)", "effort": "About 20 minutes, no review" },
-    { "name": "Public connection, listed in the Marketplace", "when": "You want Notion users to find you in Notion", "effort": "Listing assets plus a 5-10 business day security review" },
-    { "name": "Internal connection", "when": "Only your own workspace, for testing or an in-house tool", "effort": "Minutes, uses a fixed token instead of OAuth" }
+    {
+      "name": "Public connection, unlisted",
+      "when": "Your agent's users connect through your own product (most Composio setups)",
+      "effort": "About 20 minutes, no review"
+    },
+    {
+      "name": "Public connection, listed in the Marketplace",
+      "when": "You want Notion users to find you in Notion",
+      "effort": "Listing assets plus a 5-10 business day security review"
+    },
+    {
+      "name": "Internal connection",
+      "when": "Only your own workspace, for testing or an in-house tool",
+      "effort": "Minutes, uses a fixed token instead of OAuth"
+    }
   ],
   "steps": [
-    { "title": "Create a public connection", "detail": "Developer portal > Developer connections > New connection. Give it a name, set Authentication method to OAuth and Installable in to Any workspace.", "who": "you", "time": "5 min", "sources": ["S1"] },
-    { "title": "Add redirect URIs", "detail": "Add your callback URL. If you connect through Composio with your own app, add https://backend.composio.dev/api/v3/toolkits/auth/callback.", "who": "you", "time": "2 min", "sources": ["S1", "S0"] },
-    { "title": "Set capabilities and copy credentials", "detail": "In the Configuration tab, choose what the connection may read, update and insert, then copy the client ID and client secret.", "who": "you", "time": "5 min", "sources": ["S1"] },
-    { "title": "Build the authorize link", "detail": "Send users to https://api.notion.com/v1/oauth/authorize with client_id, redirect_uri, response_type=code and owner=user, plus state to protect the callback.", "who": "agent", "time": "10 min", "sources": ["S2"] },
-    { "title": "Exchange the code with Basic auth", "detail": "POST to https://api.notion.com/v1/oauth/token using HTTP Basic auth with the client ID and secret. Send redirect_uri again only if you passed one when authorizing or configured several.", "who": "agent", "time": "10 min", "sources": ["S2"] },
-    { "title": "Store tokens and handle refresh", "detail": "Save access_token, refresh_token, bot_id and workspace_id. Refreshing returns a new refresh token, so store the new one each time.", "who": "agent", "time": "15 min", "sources": ["S2"] },
-    { "title": "Test with a page actually shared", "detail": "Connect a test workspace and tick at least one page in Notion's page picker, then call the API, so you see what an empty connection looks like too.", "who": "both", "time": "10 min", "sources": ["S2"] }
+    {
+      "title": "Create a public connection",
+      "detail": "Developer portal > Developer connections > New connection. Give it a name, set Authentication method to OAuth and Installable in to Any workspace.",
+      "who": "you",
+      "time": "5 min",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "title": "Add redirect URIs",
+      "detail": "Add your callback URL. If you connect through Composio with your own app, add https://backend.composio.dev/api/v3/toolkits/auth/callback.",
+      "who": "you",
+      "time": "2 min",
+      "sources": [
+        "S1",
+        "S0"
+      ]
+    },
+    {
+      "title": "Set capabilities and copy credentials",
+      "detail": "In the Configuration tab, choose what the connection may read, update and insert, then copy the client ID and client secret.",
+      "who": "you",
+      "time": "5 min",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "title": "Build the authorize link",
+      "detail": "Send users to https://api.notion.com/v1/oauth/authorize with client_id, redirect_uri, response_type=code and owner=user, plus state to protect the callback.",
+      "who": "agent",
+      "time": "10 min",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "title": "Exchange the code with Basic auth",
+      "detail": "POST to https://api.notion.com/v1/oauth/token using HTTP Basic auth with the client ID and secret. Send redirect_uri again only if you passed one when authorizing or configured several.",
+      "who": "agent",
+      "time": "10 min",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "title": "Store tokens and handle refresh",
+      "detail": "Save access_token, refresh_token, bot_id and workspace_id. Refreshing returns a new refresh token, so store the new one each time.",
+      "who": "agent",
+      "time": "15 min",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "title": "Test with a page actually shared",
+      "detail": "Connect a test workspace and tick at least one page in Notion's page picker, then call the API, so you see what an empty connection looks like too.",
+      "who": "both",
+      "time": "10 min",
+      "sources": [
+        "S2"
+      ]
+    }
   ],
   "requirements": [
-    { "text": "A Notion account and a workspace to develop in; the development workspace can't be changed later", "sources": ["S1"] },
-    { "text": "At least one HTTPS redirect URI", "sources": ["S1", "S2"] },
-    { "text": "For a Marketplace listing only: name, description, category, tags, images and logo", "sources": ["S3"] }
+    {
+      "text": "A Notion account and a workspace to develop in; the development workspace can't be changed later",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "text": "At least one HTTPS redirect URI",
+      "sources": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "text": "For a Marketplace listing only: name, description, category, tags, images and logo",
+      "sources": [
+        "S3"
+      ]
+    }
   ],
   "gotchas": [
-    { "title": "Users must pick pages, or your agent sees nothing", "detail": "Notion's page picker only shows pages the user has full access to, and a user who clicks Allow without picking pages grants no pages. Sharing a parent page shares its children.", "severity": "high", "sources": ["S2"] },
-    { "title": "'Installable in' can't change after creation", "detail": "Choose Any workspace up front; an app made for one workspace can't become public later.", "severity": "high", "sources": ["S1"] },
-    { "title": "Refresh tokens rotate", "detail": "Each refresh returns a new refresh token. Keep using the old one and the connection breaks.", "severity": "medium", "sources": ["S2"] },
-    { "title": "Token exchange uses Basic auth, not body params", "detail": "Many generic OAuth clients send client_id and client_secret in the body; Notion's docs use the Authorization header.", "severity": "medium", "sources": ["S2"] },
-    { "title": "Each user authorizes for themselves", "detail": "Workspace owners don't manage a public connection by default, so every teammate connects and shares pages separately.", "severity": "low", "sources": ["S1"] }
+    {
+      "title": "Users must pick pages, or your agent sees nothing",
+      "detail": "Notion's page picker only shows pages the user has full access to, and a user who clicks Allow without picking pages grants no pages. Sharing a parent page shares its children.",
+      "severity": "high",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "title": "'Installable in' can't change after creation",
+      "detail": "Choose Any workspace up front; an app made for one workspace can't become public later.",
+      "severity": "high",
+      "sources": [
+        "S1"
+      ]
+    },
+    {
+      "title": "Refresh tokens rotate",
+      "detail": "Each refresh returns a new refresh token. Keep using the old one and the connection breaks.",
+      "severity": "medium",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "title": "Token exchange uses Basic auth, not body params",
+      "detail": "Many generic OAuth clients send client_id and client_secret in the body; Notion's docs use the Authorization header.",
+      "severity": "medium",
+      "sources": [
+        "S2"
+      ]
+    },
+    {
+      "title": "Each user authorizes for themselves",
+      "detail": "Workspace owners don't manage a public connection by default, so every teammate connects and shares pages separately.",
+      "severity": "low",
+      "sources": [
+        "S1"
+      ]
+    }
   ],
   "blockers": [
-    { "blocker": "API says it 'could not find page' or database", "what_to_do": "The page isn't shared with the connection. Ask the user to open the page's ... menu > Connections and add your app, or reconnect and pick it." },
-    { "blocker": "You need the app listed inside Notion", "what_to_do": "Submit a Marketplace listing and plan for 5-10 business days of security review; users can still connect while you wait." },
-    { "blocker": "Created the connection as internal by mistake", "what_to_do": "Create a new public connection; the install scope can't be switched." }
+    {
+      "blocker": "API says it 'could not find page' or database",
+      "what_to_do": "The page isn't shared with the connection. Ask the user to open the page's ... menu > Connections and add your app, or reconnect and pick it."
+    },
+    {
+      "blocker": "You need the app listed inside Notion",
+      "what_to_do": "Submit a Marketplace listing and plan for 5-10 business days of security review; users can still connect while you wait."
+    },
+    {
+      "blocker": "Created the connection as internal by mistake",
+      "what_to_do": "Create a new public connection; the install scope can't be switched."
+    }
   ],
   "agent_vs_you": {
     "agent": [
@@ -66,21 +196,55 @@
   },
   "composio": {
     "own_app_checks": [
-      { "signal": "Your users should see your app name on Notion's consent screen", "applies": "maybe", "note": "Costs you about 20 minutes with no review, so it's cheap to do early." },
-      { "signal": "You'll hit shared rate limits", "applies": "maybe", "note": "Some limits apply per app; your own app gets its own quota." },
-      { "signal": "You need capabilities Composio's app doesn't request", "applies": "maybe", "note": "Check the Notion toolkit's auth config in Composio before switching." },
-      { "signal": "Composio has no managed app for this toolkit", "applies": "maybe", "note": "Check composio_managed_auth_schemes for Notion." }
+      {
+        "signal": "Your users should see your app name on Notion's consent screen",
+        "applies": "maybe",
+        "note": "Costs you about 20 minutes with no review, so it's cheap to do early."
+      },
+      {
+        "signal": "You'll hit shared rate limits",
+        "applies": "maybe",
+        "note": "Some limits apply per app; your own app gets its own quota."
+      },
+      {
+        "signal": "You need capabilities Composio's app doesn't request",
+        "applies": "maybe",
+        "note": "Check the Notion toolkit's auth config in Composio before switching."
+      },
+      {
+        "signal": "Composio has no managed app for this toolkit",
+        "applies": "maybe",
+        "note": "Check composio_managed_auth_schemes for Notion."
+      }
     ],
     "switching": [
       "Create a public Notion connection and add Composio's callback URL.",
       "Create a custom auth config in Composio with the client ID and secret.",
       "Each user reconnects once and picks their pages again."
     ],
-    "sources": ["S0"]
+    "sources": [
+      "S0"
+    ]
   },
   "community": [
-    { "id": "C1", "kind": "forum", "title": "Could not find page with ID (n8n community)", "url": "https://community.n8n.io/t/could-not-find-page-with-id/26269", "date": "2023-05-16", "summary": "Connection looked fine but every call failed until the page was added under Connections.", "informs": "gotcha" },
-    { "id": "C2", "kind": "forum", "title": "Notion error: could not find database with ID (Zapier community)", "url": "https://community.zapier.com/troubleshooting-99/notion-error-the-app-returned-could-not-find-database-with-id-make-sure-the-relevant-pages-and-databases-are-shared-with-your-integration-23115", "date": "2023-04-17", "summary": "Same root cause in Zapier: the database wasn't shared with the integration.", "informs": "gotcha" }
+    {
+      "id": "C1",
+      "kind": "forum",
+      "title": "Could not find page with ID (n8n community)",
+      "url": "https://community.n8n.io/t/could-not-find-page-with-id/26269",
+      "date": "2023-05-16",
+      "summary": "Connection looked fine but every call failed until the page was added under Connections.",
+      "informs": "gotcha"
+    },
+    {
+      "id": "C2",
+      "kind": "forum",
+      "title": "Notion error: could not find database with ID (Zapier community)",
+      "url": "https://community.zapier.com/troubleshooting-99/notion-error-the-app-returned-could-not-find-database-with-id-make-sure-the-relevant-pages-and-databases-are-shared-with-your-integration-23115",
+      "date": "2023-04-17",
+      "summary": "Same root cause in Zapier: the database wasn't shared with the integration.",
+      "informs": "gotcha"
+    }
   ],
   "evidence": {
     "tested": [
@@ -96,9 +260,33 @@
     ]
   },
   "sources": [
-    { "id": "S0", "title": "Composio docs: When to use your own developer credentials", "url": "https://docs.composio.dev/docs/custom-app-vs-managed-app", "kind": "composio", "accessed": "2026-12-05" },
-    { "id": "S1", "title": "Public connections overview", "url": "https://developers.notion.com/guides/connections-and-tokens/public-integrations/overview", "kind": "official", "accessed": "2026-12-05" },
-    { "id": "S2", "title": "Authorization", "url": "https://developers.notion.com/guides/get-started/authorization", "kind": "official", "accessed": "2026-12-05" },
-    { "id": "S3", "title": "Marketplace listing", "url": "https://developers.notion.com/guides/connections-and-tokens/public-integrations/marketplace-listing", "kind": "official", "accessed": "2026-12-05" }
+    {
+      "id": "S0",
+      "title": "Composio docs: When to use your own developer credentials",
+      "url": "https://docs.composio.dev/docs/custom-app-vs-managed-app",
+      "kind": "composio",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S1",
+      "title": "Public connections overview",
+      "url": "https://developers.notion.com/guides/connections-and-tokens/public-integrations/overview",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S2",
+      "title": "Authorization",
+      "url": "https://developers.notion.com/guides/get-started/authorization",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    },
+    {
+      "id": "S3",
+      "title": "Marketplace listing",
+      "url": "https://developers.notion.com/guides/connections-and-tokens/public-integrations/marketplace-listing",
+      "kind": "official",
+      "accessed": "2026-12-05"
+    }
   ]
 }
