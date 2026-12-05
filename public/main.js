@@ -371,9 +371,10 @@ async function runRecheck(g) {
 function diffHtml(d, r = {}) {
   const total = d.added.length + d.changed.length + d.removed.length;
   const since = d.since ? ` since ${esc(d.since)}` : '';
-  const cost = r.usage ? (r.usage.calls ? `${fmt(r.usage.calls)} model call${r.usage.calls === 1 ? '' : 's'}, ${fmt(r.usage.input + r.usage.output)} tokens` : 'no model calls') : '';
+  const cost = r.usage ? (r.usage.calls ? `${fmt(r.usage.calls)} model call${r.usage.calls === 1 ? '' : 's'}, ${fmt(r.usage.input + r.usage.output)} tokens` : 'No model calls') : '';
   const pages = r.pages != null ? `${r.pages} page${r.pages === 1 ? '' : 's'} reloaded: ${r.unchanged} unchanged, ${r.changed?.length || 0} changed${r.failed?.length ? `, ${r.failed.length} didn't load` : ''}. ${cost}.` : '';
-  const foot = `${r.note ? `<div class="small">${esc(r.note)}</div>` : ''}${pages ? `<div class="small muted">${esc(pages)}</div>` : ''}`;
+  const note = r.note && !/^No changes since/.test(r.note) ? r.note : '';
+  const foot = `${note ? `<div class="small">${esc(note)}</div>` : ''}${pages ? `<div class="small muted">${esc(pages)}</div>` : ''}`;
   if (!total) return `<div class="diff" data-rough><b>Rechecked just now. Nothing changed${since}.</b>${foot}</div>`;
   const li = (x, cls) => `<li class="${cls}"><span class="what">${esc(x.what)}</span> ${x.url ? `<a href="${safeUrl(x.url)}" target="_blank" rel="noopener">${esc(x.text)}</a>` : esc(x.text)}</li>`;
   return `<div class="diff" data-rough>
