@@ -1,0 +1,20 @@
+{
+  "name": "permission-slip",
+  "version": "1.0.0",
+  "description": "OAuth app setup guides for developers building AI agents (Composio take-home)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "roughjs": "^4.6.6"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  }
+}

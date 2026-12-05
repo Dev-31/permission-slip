@@ -1,0 +1,79 @@
+# Permission Slip
+
+**How long until your agent can connect to an app?** Type an app name or website. An agent reads the provider's own docs, tries the real OAuth endpoints, finds what developers say about it (Reddit, Stack Overflow, GitHub issues, Hacker News, vendor forums), and writes a shareable guide that marks every claim as **tested**, **sourced**, **check this** or **unverified**.
+
+It ships with three curated guides I checked by hand against the official docs, picked because they fail in different ways:
+
+| App | Difficulty | Provider review | What makes it hard |
+| --- | --- | --- | --- |
+| Google (Gmail, Drive, Calendar) | Hard | Depends on scopes: none, ~10 business days, or ~6 weeks plus a yearly paid security assessment | The scope tier decides everything; 100-user lifetime cap while unverified |
+| GitHub | Easy | None | Your users' org owners must approve OAuth apps; token expiry changed in Aug 2026 |
+| Notion | Moderate | None (Marketplace listing optional, 5-10 business days) | Users must pick pages, or a "working" connection sees nothing |
+
+## Run it
+
+```bash
+npm install
+cp .env.example .env   # add one LLM key and one search key, or leave empty for demo mode
+npm start              # http://localhost:3000
+npm test               # offline: mock LLM and mock search
+```
+
+Node 20+. No build step. With no keys, the curated guides are real and new guides are clearly labelled demo placeholders, so the whole pipeline and UI can be tried offline.
+
+## How it works
+
+```
+plan → read official docs → probe endpoints → what developers say → write → verify
+```
+
+- **Plan** (LLM): resolve the app, its docs domains, search queries and public endpoints to probe.
+- **Docs**: web search, keep only hits on the provider's own domains, fetch up to 6 pages.
+- **Probe**: GET the authorize URL, OIDC discovery document and console without credentials. A redirect or a "missing parameter" error proves the endpoint is live. Nothing is created.
+- **What developers say**: `site:` searches across Reddit, Stack Overflow, GitHub, HN and forums. Each post becomes a card with its date, a one-line summary, what it informs (approval time, a gotcha, setup) and a link to open the thread. "Dig further" links run the same search on each site.
+- **Write** (LLM): a guide in a fixed schema (`lib/schema.js`), citing source ids on every step, requirement and gotcha.
+- **Verify** (code, not the model): drops sources and posts the agent never opened or found; removes unknown source ids; marks uncited claims unverified; and if a claim states a number, that number must appear in the cited page or the claim is flagged "check this".
+
+Progress streams to the page over Server-Sent Events. Guides are saved and get a shareable link (`/g/<app>`) and a Markdown download.
+
+Every guide answers the four questions in the brief: how hard, how long (including the review wait, with its basis and confidence), what can block you and how to get unstuck, and what an agent can do versus where you take over.
+
+## Key decisions
+
+- **A fixed pipeline, not a free-roaming agent.** Every run does the same checks in the same order, so guides are comparable and failures are visible per stage. The model only does judgment work (planning, reading, writing).
+- **Evidence is graded in code.** A model grading its own citations is the failure mode this tool exists to avoid.
+- **Approval time is the headline.** It's what developers can't find in docs. Each estimate states its basis (official statement vs. developer reports) and a confidence level, and developer posts sit next to it as evidence.
+- **Composio-specific advice in every guide.** "Do I need my own app yet?" lists the signals from Composio's docs (consent-screen branding, shared rate limits, scopes outside the managed app, toolkits with no managed app) and "Switching from Composio's shared app" covers the redirect URI and the one-time reconnect. Composio's docs are source S0 in every guide.
+- **Reddit through search engines, not Reddit's API.** Reddit stopped taking new public API requests on Oct 31, 2026 and closes access for unregistered apps from Jan 12, 2027, so `site:reddit.com` search is the durable route.
+- **Pluggable providers, no SDKs.** Anthropic, OpenAI-compatible (OpenAI, OpenRouter, Groq, Ollama) or Gemini for the LLM; Tavily, Brave or Serper for search; plain `fetch` throughout.
+- **Plain Node and vanilla JS.** One dependency (rough.js), so it runs anywhere and reads in one sitting.
+
+## What I verified, corrected, or couldn't confirm
+
+**Tested:** Google's OIDC discovery document and authorize endpoint answered live; Notion's authorize endpoint redirects to its install page.
+
+**Corrected against common advice:**
+- GitHub OAuth app tokens no longer "never expire": since Aug 14, 2026 new apps get 8-hour access and 6-month refresh tokens, and up to 10 callback URLs.
+- Google's often-quoted ~$500 security assessment is a 2024 forum report; Google says the assessor sets the price. Google's 6-week restricted-scope estimate excludes that assessment.
+- Notion connections are now made in the Developer portal, not the older integrations page.
+
+**Unverified:** no real Google Cloud project, GitHub app or Notion connection was created (the brief rules out paid accounts and approvals); my sandbox couldn't reach GitHub's endpoints; Reddit threads didn't surface in my searches for these three apps, so their developer posts come from Google's forums, Google Groups, GitHub discussions and the n8n and Zapier forums; which scopes Composio's managed apps request wasn't checked.
+
+## Limitations
+
+- Live guides are only as good as search results. Docs behind JavaScript or bot checks fall back to the search snippet, and the guide says so.
+- The number check catches invented figures, not wrong interpretations of real ones.
+- Approval times for most providers are developer reports, not commitments; guides say which.
+- No accounts, no queue, no cache beyond 7 days per app; two live runs at a time.
+
+## Ideas I'd build next
+
+1. **Crowdsourced approval tracker.** Let developers log "submitted / approved" dates per provider and scope tier, so wait estimates come from real data instead of forum anecdotes.
+2. **Rejection pre-check.** Paste your homepage, privacy policy and scope list; the agent checks them against the provider's review rules before you submit.
+3. **"When to switch" alerts for Composio users.** Watch a project's connection count and rate-limit errors, and suggest starting the provider review before the shared app becomes the bottleneck.
+
+## Open-source used
+
+- [rough.js](https://github.com/rough-stuff/rough) (MIT) for the hand-drawn boxes, meters and underlines.
+- Looked at for ideas, not copied: [DoodleCSS](https://github.com/chr15m/DoodleCSS) (MIT), [wired-elements](https://github.com/rough-stuff/wired-elements) (MIT), [gpt-researcher](https://github.com/assafelovic/gpt-researcher) (Apache-2.0), [deep-research](https://github.com/dzhng/deep-research) (MIT), [grant](https://github.com/simov/grant) (MIT, OAuth config for 200+ providers).
+- Fonts: Caveat and Patrick Hand (SIL Open Font License) via Google Fonts.
